@@ -1,0 +1,178 @@
+# Client API compatibility
+
+170 caller/method/path rows, 77 unmatched rows, 52 distinct unmatched method/path pairs.
+
+Browser calls were reviewed manually, expanding modes and CMS keys. Dart request literals come from the service files plus the admin screen. Query strings are omitted, placeholders are normalized and repeated calls in a file are collapsed. Includes dormant clients and the opt-in preview. corporate.js is the current public client. Refresh the reviewed list in scripts/inventory.js when the UI changes. MATCH describes registration only. MISSING falls through to JSON 404.
+
+| Caller | Method | API path | Result |
+|---|---|---|---|
+| `customer/js/site.js` | GET | `/api/customer/orders` | **MISSING** |
+| `customer/js/site.js` | GET | `/api/customer/tickets` | **MISSING** |
+| `customer/forgot-password.html` | POST | `/api/customer/password/forgot` | **MISSING** |
+| `customer/reset-password.html` | POST | `/api/customer/password/reset` | **MISSING** |
+| `customer/verify-email.html` | POST | `/api/customer/verify-email` | **MISSING** |
+| `customer/js/saas-storefront.js` | GET | `/api/public/products` | **MISSING** |
+| `customer/js/saas-storefront.js` | GET | `/api/public/products/:slug` | **MISSING** |
+| `customer/discovery/js/app.js` | GET | `/api/public/businesses` | **MISSING** |
+| `customer/discovery/js/app.js` | GET | `/api/public/business-categories` | **MISSING** |
+| `customer/discovery/js/app.js` | GET | `/api/public/businesses/:slug` | **MISSING** |
+| `customer/discovery/js/app.js` | POST | `/api/public/business-enquiries` | **MISSING** |
+| `customer/discovery/js/app.js` | POST | `/api/public/business-events` | **MISSING** |
+| `customer/business-dashboard.js` | GET | `/api/v1/businesses/mine` | **MISSING** |
+| `customer/business-dashboard.js` | GET | `/api/v1/businesses/:id/dashboard` | **MISSING** |
+| `customer/business-dashboard.js` | GET | `/api/v1/businesses/:id/profile` | **MISSING** |
+| `customer/business-dashboard.js` | PATCH | `/api/v1/businesses/:id/profile` | **MISSING** |
+| `customer/business-dashboard.js` | GET | `/api/v1/businesses/:id/analytics` | **MISSING** |
+| `customer/business-dashboard.js` | GET | `/api/v1/businesses/:id/enquiries` | **MISSING** |
+| `customer/business-dashboard.js` | PATCH | `/api/v1/businesses/:id/enquiries/:enquiryId` | **MISSING** |
+| `customer/business-dashboard.js` | GET | `/api/v1/businesses/:id/store/products` | **MISSING** |
+| `customer/business-dashboard.js` | POST | `/api/v1/businesses/:id/store/products` | **MISSING** |
+| `customer/business-dashboard.js` | GET | `/api/v1/businesses/:id/store/orders` | **MISSING** |
+| `manager/saas-catalogue.js` | GET | `/api/manager/saas-products` | **MISSING** |
+| `manager/saas-catalogue.js` | POST | `/api/manager/saas-products` | **MISSING** |
+| `manager/saas-catalogue.js` | PUT | `/api/manager/saas-products/:id` | **MISSING** |
+| `manager/saas-catalogue.js` | DELETE | `/api/manager/saas-products/:id` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/overview` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/business-requests` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/business-claims` | **MISSING** |
+| `manager/admin.js` | PATCH | `/api/v1/admin/business-requests/:id` | **MISSING** |
+| `manager/admin.js` | POST | `/api/v1/admin/businesses/:id/claims/:claimId/review` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/businesses` | **MISSING** |
+| `manager/admin.js` | PATCH | `/api/v1/admin/businesses/:id/moderation` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/users` | **MISSING** |
+| `manager/admin.js` | PATCH | `/api/v1/admin/users/managers/:id` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/publisher/businesses` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/publisher/businesses/:id/deployments` | **MISSING** |
+| `manager/admin.js` | POST | `/api/v1/admin/publisher/businesses/:id/deployments` | **MISSING** |
+| `manager/admin.js` | POST | `/api/v1/admin/publisher/deployments/:id/publish` | **MISSING** |
+| `manager/admin.js` | POST | `/api/v1/admin/publisher/deployments/:id/rollback` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/publisher/deployments/:id/logs` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/templates` | **MISSING** |
+| `manager/admin.js` | PATCH | `/api/v1/admin/templates/:id` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/plans` | **MISSING** |
+| `manager/admin.js` | PATCH | `/api/v1/admin/plans/:id` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/finance` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/ads` | **MISSING** |
+| `manager/admin.js` | POST | `/api/v1/admin/ads` | **MISSING** |
+| `manager/admin.js` | PATCH | `/api/v1/admin/ads/:id` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/deployments` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/audit` | **MISSING** |
+| `manager/admin.js` | GET | `/api/v1/admin/health` | **MISSING** |
+| `apps/admin_flutter/lib/services/admin_api.dart` | GET | `/api/v1/admin/overview` | **MISSING** |
+| `apps/admin_flutter/lib/services/admin_api.dart` | GET | `/api/v1/admin/businesses` | **MISSING** |
+| `apps/admin_flutter/lib/services/admin_api.dart` | PATCH | `/api/v1/admin/businesses/:id/moderation` | **MISSING** |
+| `apps/admin_flutter/lib/services/admin_api.dart` | GET | `/api/v1/admin/deployments` | **MISSING** |
+| `apps/admin_flutter/lib/services/admin_api.dart` | POST | `/api/v1/admin/publisher/deployments/:id/publish` | **MISSING** |
+| `apps/admin_flutter/lib/services/admin_api.dart` | POST | `/api/v1/admin/publisher/deployments/:id/rollback` | **MISSING** |
+| `apps/admin_flutter/lib/services/admin_api.dart` | GET | `/api/v1/admin/health` | **MISSING** |
+| `apps/admin_flutter/lib/services/admin_api.dart` | GET | `/api/v1/admin/business-requests` | **MISSING** |
+| `apps/admin_flutter/lib/services/admin_api.dart` | PATCH | `/api/v1/admin/business-requests/:id` | **MISSING** |
+| `apps/admin_flutter/lib/services/admin_api.dart` | GET | `/api/v1/admin/business-claims` | **MISSING** |
+| `apps/admin_flutter/lib/services/admin_api.dart` | POST | `/api/v1/admin/businesses/:businessId/claims/:claimId/review` | **MISSING** |
+| `apps/admin_flutter/lib/services/admin_api.dart` | GET | `/api/v1/admin/audit` | **MISSING** |
+| `apps/business_flutter/lib/services/business_api.dart` | GET | `/api/v1/businesses/mine` | **MISSING** |
+| `apps/business_flutter/lib/services/business_api.dart` | GET | `/api/v1/businesses/:id/dashboard` | **MISSING** |
+| `apps/business_flutter/lib/services/business_api.dart` | GET | `/api/v1/businesses/:id/profile` | **MISSING** |
+| `apps/business_flutter/lib/services/business_api.dart` | PATCH | `/api/v1/businesses/:id/profile` | **MISSING** |
+| `apps/business_flutter/lib/services/business_api.dart` | GET | `/api/v1/businesses/:id/analytics` | **MISSING** |
+| `apps/business_flutter/lib/services/business_api.dart` | GET | `/api/v1/businesses/:id/enquiries` | **MISSING** |
+| `apps/business_flutter/lib/services/business_api.dart` | PATCH | `/api/v1/businesses/:id/enquiries/:enquiryId` | **MISSING** |
+| `apps/business_flutter/lib/services/business_api.dart` | GET | `/api/v1/businesses/:id/store/products` | **MISSING** |
+| `apps/business_flutter/lib/services/business_api.dart` | POST | `/api/v1/businesses/:id/store/products` | **MISSING** |
+| `apps/business_flutter/lib/services/business_api.dart` | GET | `/api/v1/businesses/:id/store/orders` | **MISSING** |
+| `apps/customer_flutter/lib/services/api_client.dart` | GET | `/api/public/business-categories` | **MISSING** |
+| `apps/customer_flutter/lib/services/api_client.dart` | GET | `/api/public/businesses` | **MISSING** |
+| `apps/customer_flutter/lib/services/api_client.dart` | GET | `/api/public/businesses/:slug` | **MISSING** |
+| `customer/js/corporate.js` | GET | `/api/public/content` | MATCH · public |
+| `customer/js/corporate.js` | POST | `/api/public/leads` | MATCH · public |
+| `customer/js/site.js` | GET | `/api/public/content` | MATCH · public |
+| `customer/js/site.js` | GET | `/api/public/pricing` | MATCH · public |
+| `customer/js/site.js` | GET | `/api/public/payment-config` | MATCH · public |
+| `customer/js/site.js` | POST | `/api/public/leads` | MATCH · public |
+| `customer/js/site.js` | POST | `/api/customer/register` | MATCH · public, throttled |
+| `customer/js/site.js` | POST | `/api/customer/login` | MATCH · public, throttled |
+| `customer/js/site.js` | GET | `/api/customer/me` | MATCH · customer |
+| `customer/js/site.js` | PUT | `/api/customer/me` | MATCH · customer |
+| `customer/js/site.js` | GET | `/api/customer/projects` | MATCH · customer |
+| `customer/js/site.js` | GET | `/api/customer/quotes` | MATCH · customer |
+| `customer/js/site.js` | GET | `/api/customer/invoices` | MATCH · customer |
+| `customer/js/site.js` | GET | `/api/customer/approvals` | MATCH · customer |
+| `customer/js/site.js` | GET | `/api/customer/documents` | MATCH · customer |
+| `customer/js/site.js` | GET | `/api/customer/privacy/requests` | MATCH · customer |
+| `customer/js/site.js` | GET | `/api/customer/consents` | MATCH · customer |
+| `customer/js/site.js` | GET | `/api/customer/contracts` | MATCH · customer |
+| `customer/js/site.js` | POST | `/api/customer/tickets` | MATCH · customer |
+| `customer/js/site.js` | POST | `/api/customer/contracts/:id/accept` | MATCH · customer |
+| `customer/js/site.js` | POST | `/api/customer/privacy/requests` | MATCH · customer |
+| `customer/js/site.js` | GET | `/api/customer/profile/export` | MATCH · customer |
+| `customer/js/site.js` | POST | `/api/customer/quotes/:id/respond` | MATCH · customer |
+| `customer/js/site.js` | POST | `/api/customer/approvals/:id/respond` | MATCH · customer |
+| `customer/js/site.js` | POST | `/api/customer/payments/razorpay/order` | MATCH · customer |
+| `customer/js/site.js` | POST | `/api/customer/payments/razorpay/verify` | MATCH · customer |
+| `customer/js/site.js` | POST | `/api/customer/bookings` | MATCH · customer |
+| `customer/login.html` | POST | `/api/customer/login` | MATCH · public, throttled |
+| `customer/register.html` | POST | `/api/customer/register` | MATCH · public, throttled |
+| `customer/js/saas-storefront.js` | GET | `/api/public/content` | MATCH · public |
+| `customer/tools/tools.js` | GET | `/api/public/tools` | MATCH · public |
+| `manager/js/manager.js` | POST | `/api/manager/login` | MATCH · public, throttled |
+| `manager/js/manager.js` | GET | `/api/manager/dashboard` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/workflow` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/customers` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/leads` | MATCH · manager |
+| `manager/js/manager.js` | PUT | `/api/manager/leads/:id` | MATCH · manager |
+| `manager/js/manager.js` | POST | `/api/manager/leads/:id/convert` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/projects` | MATCH · manager |
+| `manager/js/manager.js` | POST | `/api/manager/projects` | MATCH · manager |
+| `manager/js/manager.js` | PUT | `/api/manager/projects/:id` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/quotes` | MATCH · manager |
+| `manager/js/manager.js` | POST | `/api/manager/quotes` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/invoices` | MATCH · manager |
+| `manager/js/manager.js` | POST | `/api/manager/invoices` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/payments` | MATCH · manager |
+| `manager/js/manager.js` | POST | `/api/manager/payments` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/orders` | MATCH · manager |
+| `manager/js/manager.js` | PUT | `/api/manager/orders/:id` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/contracts/templates` | MATCH · manager |
+| `manager/js/manager.js` | PUT | `/api/manager/contracts/templates/:id` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/contracts` | MATCH · manager |
+| `manager/js/manager.js` | POST | `/api/manager/contracts` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/tickets` | MATCH · manager |
+| `manager/js/manager.js` | PUT | `/api/manager/tickets/:id` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/approvals` | MATCH · manager |
+| `manager/js/manager.js` | POST | `/api/manager/approvals` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/privacy/requests` | MATCH · manager |
+| `manager/js/manager.js` | PUT | `/api/manager/privacy/requests/:id` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/activity` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/documents` | MATCH · manager |
+| `manager/js/manager.js` | POST | `/api/manager/documents` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/catalogue` | MATCH · manager |
+| `manager/js/manager.js` | POST | `/api/manager/catalogue` | MATCH · manager |
+| `manager/js/manager.js` | PUT | `/api/manager/catalogue/:id` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/site` | MATCH · manager |
+| `manager/js/manager.js` | PUT | `/api/manager/site` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/services` | MATCH · manager |
+| `manager/js/manager.js` | POST | `/api/manager/services` | MATCH · manager |
+| `manager/js/manager.js` | PUT | `/api/manager/services/:id` | MATCH · manager |
+| `manager/js/manager.js` | DELETE | `/api/manager/services/:id` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/portfolio` | MATCH · manager |
+| `manager/js/manager.js` | POST | `/api/manager/portfolio` | MATCH · manager |
+| `manager/js/manager.js` | PUT | `/api/manager/portfolio/:id` | MATCH · manager |
+| `manager/js/manager.js` | DELETE | `/api/manager/portfolio/:id` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/testimonials` | MATCH · manager |
+| `manager/js/manager.js` | POST | `/api/manager/testimonials` | MATCH · manager |
+| `manager/js/manager.js` | PUT | `/api/manager/testimonials/:id` | MATCH · manager |
+| `manager/js/manager.js` | DELETE | `/api/manager/testimonials/:id` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/faq` | MATCH · manager |
+| `manager/js/manager.js` | POST | `/api/manager/faq` | MATCH · manager |
+| `manager/js/manager.js` | PUT | `/api/manager/faq/:id` | MATCH · manager |
+| `manager/js/manager.js` | DELETE | `/api/manager/faq/:id` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/banners` | MATCH · manager |
+| `manager/js/manager.js` | POST | `/api/manager/banners` | MATCH · manager |
+| `manager/js/manager.js` | PUT | `/api/manager/banners/:id` | MATCH · manager |
+| `manager/js/manager.js` | DELETE | `/api/manager/banners/:id` | MATCH · manager |
+| `manager/admin.js` | POST | `/api/manager/login` | MATCH · public, throttled |
+| `apps/admin_flutter/lib/services/admin_api.dart` | POST | `/api/manager/login` | MATCH · public, throttled |
+| `apps/admin_flutter/lib/services/admin_api.dart` | GET | `/api/manager/me` | MATCH · manager |
+| `apps/business_flutter/lib/services/business_api.dart` | POST | `/api/customer/login` | MATCH · public, throttled |
+| `apps/business_flutter/lib/services/business_api.dart` | GET | `/api/customer/me` | MATCH · customer |
+| `apps/admin_flutter/lib/screens/admin_app.dart` | GET | `/api/manager/me` | MATCH · manager |

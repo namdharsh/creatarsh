@@ -1,42 +1,73 @@
-require('dotenv').config();
+const config = require('./config/startup').startup();
 const express = require('express');
 const path = require('path');
-const cors = require('cors');
-const helmet = require('helmet');
+const { createSecurityMiddleware } = require('./middleware/security');
+const { createRateLimiter } = require('./middleware/rateLimit');
+const { healthRoutes } = require('./middleware/health');
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 
 const app = express();
-const PORT = Number(process.env.PORT || 5000);
+const PORT = config.port;
 const ROOT = path.join(__dirname, '..');
 const CUSTOMER_DIR = path.join(ROOT, 'customer');
 const MANAGER_DIR = path.join(ROOT, 'manager');
-const JWT_SECRET = process.env.MANAGER_JWT_SECRET || process.env.JWT_SECRET;
-const CUSTOMER_JWT_SECRET = process.env.CUSTOMER_JWT_SECRET || JWT_SECRET;
-const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+const JWT_SECRET = process.env.MANAGER_JWT_SECRET;
+const CUSTOMER_JWT_SECRET = process.env.CUSTOMER_JWT_SECRET;
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
 const RAZORPAY_API = 'https://api.razorpay.com/v1';
-if (IS_PRODUCTION && (!JWT_SECRET || !CUSTOMER_JWT_SECRET)) {
-  throw new Error('MANAGER_JWT_SECRET and CUSTOMER_JWT_SECRET must be configured in production.');
-}
-const corsOrigins = String(process.env.CORS_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean);
-
 app.disable('x-powered-by');
-// Render/reverse-proxy aware: preserve the real client IP for rate limiting.
-app.set('trust proxy', 1);
-app.use(helmet({ crossOriginResourcePolicy: false, contentSecurityPolicy: false, referrerPolicy: { policy: 'strict-origin-when-cross-origin' } }));
-app.use(cors({ origin(origin, callback) {
-  // Public/customer API uses bearer tokens rather than credentialed cookies.
-  // Allow the Creatarsh frontend even when it is deployed separately from the API.
-  if (!origin || corsOrigins.length === 0 || corsOrigins.includes(origin) || origin.endsWith('.vercel.app') || origin.endsWith('.pages.dev') || origin.endsWith('.github.io')) return callback(null, true);
-  return callback(new Error('CORS origin not allowed'));
-}, credentials: false }));
+if (config.isProduction) app.set('trust proxy', 1);
+app.use(...createSecurityMiddleware(config));
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+const limitAuth = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30 });
 app.use(express.json({ limit: '8mb', verify: (req, res, buf) => { if (req.originalUrl === '/api/webhooks/razorpay') req.rawBody = Buffer.from(buf); } }));
 app.use(express.urlencoded({ extended: true, limit: '8mb' }));
+
+// The uploaded storefront can only be previewed locally, by explicit opt-in.
+if (config.legacyPreview) {
+  app.use('/customer', express.static(CUSTOMER_DIR, { extensions: ['html'] }));
+  app.get('/manifest.webmanifest', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'manifest.webmanifest')));
+  app.get('/sw.js', (req, res) => { res.set('Content-Type','application/javascript'); res.sendFile(path.join(CUSTOMER_DIR, 'sw.js')); });
+  app.use('/tools/resume', express.static(path.join(CUSTOMER_DIR, 'tools', 'resume'), { extensions: ['html'] }));
+  app.get('/login', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'login.html')));
+  app.get('/register', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'register.html')));
+  app.get('/account', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'account.html')));
+  app.get('/services', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'services.html')));
+  app.get('/service', (req, res) => res.redirect('/services'));
+  app.get(['/service/:slug', '/services/:slug'], (req, res) => res.redirect('/services'));
+  app.get('/tools/tools.css', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'tools/tools.css')));
+  app.get('/tools/tools.js', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'tools/tools.js')));
+  app.get('/tools', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'tools', 'index.html')));
+  app.get('/tools/resume', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'tools', 'resume', 'index.html')));
+  app.get('/work', (req, res) => res.redirect('/#why'));
+  app.get('/portfolio', (req, res) => res.redirect('/services'));
+  app.get('/portfolio/:slug', (req, res) => res.redirect('/services'));
+  app.get('/about', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'about.html')));
+  app.get('/contact', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'contact.html')));
+  app.get('/support', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'support.html')));
+  app.get('/grievance', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'grievance.html')));
+  app.get('/faq', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'faq.html')));
+  app.get('/buy', (req,res)=>res.sendFile(path.join(CUSTOMER_DIR,'buy.html')));
+  app.get('/packages', (req,res)=>res.redirect('/buy'));
+  app.get('/packages/:code', (req,res)=>res.redirect('/buy?package='+encodeURIComponent(req.params.code)));
+  app.get('/start-project', (req,res)=>res.redirect('/buy'));
+  app.get('/legal/terms', (req,res)=>res.sendFile(path.join(CUSTOMER_DIR,'legal/terms.html')));
+  app.get('/legal/privacy', (req,res)=>res.sendFile(path.join(CUSTOMER_DIR,'legal/privacy.html')));
+  app.get('/legal/refunds', (req,res)=>res.sendFile(path.join(CUSTOMER_DIR,'legal/refunds.html')));
+  app.get('/legal/cookies', (req,res)=>res.sendFile(path.join(CUSTOMER_DIR,'legal/cookies.html')));
+  app.get('/legal/ai', (req,res)=>res.sendFile(path.join(CUSTOMER_DIR,'legal/ai.html')));
+  app.get('/legal/service-agreement', (req,res)=>res.sendFile(path.join(CUSTOMER_DIR,'legal/service-agreement.html')));
+  app.get('/legal/ip', (req,res)=>res.sendFile(path.join(CUSTOMER_DIR,'legal/ip.html')));
+  app.get('/legal/acceptable-use', (req,res)=>res.sendFile(path.join(CUSTOMER_DIR,'legal/acceptable-use.html')));
+}
 
 // Serve the current corporate website and keep the existing Manager/API infrastructure.
 app.use('/assets', express.static(path.join(CUSTOMER_DIR, 'assets')));
@@ -59,10 +90,7 @@ app.get([
   '/legal/ip', '/legal/acceptable-use'
 ], (req, res) => res.redirect(302, '/#' + (req.path === '/contact' ? 'contact' : 'ecosystem')));
 
-app.get('/manager', (req, res) => res.redirect('/manager/'));
 app.use('/manager', express.static(MANAGER_DIR, { extensions: ['html'] }));
-
-// Generous production limits prevent a small agency team/page load from locking itself out.
 
 // ---------- Models ----------
 const serviceSchema = new mongoose.Schema({
@@ -131,12 +159,12 @@ mongoose.connection.on('connected', async () => {
       { upsert: true }
     );
   } catch (error) {
-    console.error('Digital tools seed failed:', error.message);
+    console.error('Digital tools seed failed.');
   }
 });
-if (process.env.MONGODB_URI) {
-  mongoose.connect(process.env.MONGODB_URI).catch(err => console.error('MongoDB connection failed:', err.message));
-} else console.warn('MONGODB_URI is not configured. Database features will be unavailable.');
+if (config.mongoUri) {
+  mongoose.connect(config.mongoUri).catch(err => console.error('MongoDB connection failed.'));
+} else if (require.main === module) console.warn('MONGODB_URI is not configured. Database features will be unavailable.');
 
 // ---------- Utilities ----------
 function cleanArray(v) { return Array.isArray(v) ? v.map(x => String(x).trim()).filter(Boolean) : []; }
@@ -151,11 +179,33 @@ function cleanPackages(v) { return Array.isArray(v) ? v.map(x => ({ name:String(
 function id(prefix) { return `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`; }
 async function ticketId(){const c=await Counter.findOneAndUpdate({key:'support-ticket'},{$inc:{value:1}},{upsert:true,new:true,setDefaultsOnInsert:true});return `CR-TKT-${String(c.value).padStart(4,'0')}`;}
 function tokenFrom(req) { const h = req.headers.authorization || ''; return h.startsWith('Bearer ') ? h.slice(7).trim() : null; }
-function signManager(m) { return jwt.sign({ sub: String(m._id), username: m.username, role: m.role || 'manager', type: 'manager' }, JWT_SECRET, { expiresIn: process.env.MANAGER_JWT_EXPIRES || '90d' }); }
-function signCustomer(c) { return jwt.sign({ sub: String(c._id), email: c.email, type: 'customer' }, CUSTOMER_JWT_SECRET, { expiresIn: process.env.CUSTOMER_JWT_EXPIRES || '90d' }); }
+function signManager(m) { return jwt.sign({ sub: String(m._id), username: m.username, role: m.role || 'manager', type: 'manager' }, JWT_SECRET, { expiresIn: process.env.MANAGER_JWT_EXPIRES || '12h' }); }
+function signCustomer(c) { return jwt.sign({ sub: String(c._id), email: c.email, type: 'customer' }, CUSTOMER_JWT_SECRET, { expiresIn: process.env.CUSTOMER_JWT_EXPIRES || '7d' }); }
 function verifyToken(req, type) { const token = tokenFrom(req); if (!token) throw new Error('NO_TOKEN'); const secret = type === 'manager' ? JWT_SECRET : CUSTOMER_JWT_SECRET; const payload = jwt.verify(token, secret); if (payload.type !== type) throw new Error('WRONG_TYPE'); return payload; }
-async function requireManager(req, res, next) { try { req.auth = verifyToken(req, 'manager'); next(); } catch (e) { res.status(401).json({ message: 'Manager session expired. Please sign in again.', code: 'AUTH_REQUIRED' }); } }
-async function requireCustomer(req, res, next) { try { req.auth = verifyToken(req, 'customer'); if (dbReady) { const c = await Customer.findById(req.auth.sub).select('_id active'); if (!c || !c.active) throw new Error('CUSTOMER_DISABLED'); } next(); } catch (e) { res.status(401).json({ message: 'Customer session expired. Please sign in again.', code: 'AUTH_REQUIRED' }); } }
+async function requireManager(req, res, next) {
+  try {
+    req.auth = verifyToken(req, 'manager');
+    if (!dbReady) return res.status(503).json({ message: 'Account verification unavailable.' });
+    const manager = await Manager.findById(req.auth.sub).where({ active: true }).select('active username role').lean();
+    if (!manager || manager.active === false) throw new Error('MANAGER_DISABLED');
+    req.auth.role = manager.role;
+    req.auth.username = manager.username;
+  } catch {
+    return res.status(401).json({ message: 'Manager session expired. Please sign in again.', code: 'AUTH_REQUIRED' });
+  }
+  next();
+}
+async function requireCustomer(req, res, next) {
+  try {
+    req.auth = verifyToken(req, 'customer');
+    if (!dbReady) return res.status(503).json({ message: 'Account verification unavailable.' });
+    const c = await Customer.findById(req.auth.sub).where({ active: true }).select('_id active').lean();
+    if (!c || c.active === false) throw new Error('CUSTOMER_DISABLED');
+  } catch {
+    return res.status(401).json({ message: 'Customer session expired. Please sign in again.', code: 'AUTH_REQUIRED' });
+  }
+  next();
+}
 function finiteNumber(v, fallback = 0) { const n = Number(v); return Number.isFinite(n) ? n : fallback; }
 function validItems(items) { return Array.isArray(items) && items.length > 0 && items.every(x => String(x?.name || '').trim() && finiteNumber(x.quantity, 1) > 0 && finiteNumber(x.price, 0) >= 0); }
 function calc(items = [], discount = 0, gst = 18) { const subtotal = items.reduce((s, x) => s + finiteNumber(x.quantity, 1) * finiteNumber(x.price, 0), 0); const safeDiscount = Math.min(Math.max(0, finiteNumber(discount, 0)), subtotal); const safeGst = Math.min(Math.max(0, finiteNumber(gst, 18)), 100); const afterDiscount = Math.max(0, subtotal - safeDiscount); return { subtotal: Math.round(subtotal * 100) / 100, total: Math.round(afterDiscount * (1 + safeGst / 100) * 100) / 100 }; }
@@ -166,7 +216,7 @@ async function seed() {
     const existing = await Manager.findOne({ username });
     if (!existing) await Manager.create({ username, passwordHash: await bcrypt.hash(process.env.MANAGER_INITIAL_PASSWORD, 12), role: 'manager' });
   }
-  if (!await Site.findOne({ key: 'main' })) await Site.create({ key: 'main', heroTitle: 'One vision.\nMany possibilities.', heroText: 'Creatarsh is building a connected ecosystem of digital tools, platforms, business software, AI products, commerce experiences and creative technology.', heroEyebrow: 'INDEPENDENT TECHNOLOGY COMPANY', aboutText: 'Creatarsh is a parent technology brand bringing focused digital products and experiences under one roof.', footerText: 'BUILD. DESIGN. LAUNCH.', logoUrl: '/assets/creatarsh-logo.png', divisions: [{name:'Tools',slug:'tools',url:'https://tools.creatarsh.in',icon:'✳',description:'Focused online utilities that help people create, convert and get everyday work done.'},{name:'Platforms',slug:'platforms',url:'https://platforms.creatarsh.in',icon:'⌘',description:'Digital destinations that connect people, businesses, creators and services.'},{name:'Softwares',slug:'softwares',url:'https://softwares.creatarsh.in',icon:'▦',description:'Practical business systems that bring operations, information and teams together.'},{name:'AI',slug:'ai',url:'https://ai.creatarsh.in',icon:'◈',description:'Intelligent products and workflows exploring useful applications of artificial intelligence.'},{name:'Commerce',slug:'commerce',url:'https://commerce.creatarsh.in',icon:'↗',description:'Online commerce experiences, digital stores and tools for modern businesses.'},{name:'Studio',slug:'studio',url:'https://studio.creatarsh.in',icon:'✺',description:'Creative technology, design experiences and digital media capabilities.'}], products:[{name:'RHN Tools',category:'COMMERCE',description:'An online commerce experience for hardware tools and sewing machine parts.',status:'Existing product',url:'https://rhntools.creatarsh.in'},{name:'SHOMIC',category:'AI / CREATIVE',description:'A music creation platform exploring tools for making, shaping and sharing music.',status:'In development',url:'https://shomic.creatarsh.in'},{name:'Business Systems',category:'SOFTWARES',description:'A product family for inventory, customer relationships and business operations.',status:'Planned',url:''},{name:'Everyday Digital Tools',category:'TOOLS',description:'Useful browser-based utilities for documents, creators and productivity.',status:'Planned',url:''}], capabilities:[{title:'Tools that make work lighter.',tag:'MAKE',description:'Small, focused utilities for everyday tasks, creators and curious minds.',icon:'✳',tone:'violet'},{title:'Platforms that bring people together.',tag:'CONNECT',description:'Digital spaces designed around discovery, access and useful connections.',icon:'◎',tone:'orange'},{title:'Systems that help businesses move.',tag:'OPERATE',description:'Clearer workflows, connected information and practical business software.',icon:'▦',tone:'blue'},{title:'Creative technology with a pulse.',tag:'IMAGINE',description:'New ways to create, shape and experience digital media and music.',icon:'✺',tone:'pink'}], principles:[{title:'Useful first',description:'Start with real needs and make technology easier to use.'},{title:'Connected at the core',description:'Build shared foundations that help products work better together.'},{title:'Independent by design',description:'Give every product room to develop its own identity and experience.'},{title:'Always evolving',description:'Learn, improve and expand one meaningful product at a time.'}], theme:{accent:'#a7e66b',secondary:'#8b75ee',surface:'#ffffffb8',background:'#f5f7f3',text:'#17251d',glassBlur:18}, sectionVisibility:{intro:true,ecosystem:true,capabilities:true,roadmap:true,products:true,principles:true,contact:true}, seo:{title:'Creatarsh — Build. Design. Launch.',description:'A connected technology ecosystem across digital tools, platforms, business software, AI, commerce and creative technology.'}, navigation:[{label:'Ecosystem',url:'#ecosystem'},{label:'Explore',url:'#capabilities'},{label:'Products',url:'#products'},{label:'About',url:'#about'},{label:'Get in touch',url:'#contact'}] });
+  if (!await Site.findOne({ key: 'main' })) await Site.create({ key: 'main', heroTitle: 'One vision.\nMany possibilities.', heroText: 'Creatarsh is building a connected ecosystem of digital tools, platforms, business software, AI products, commerce experiences and creative technology.', heroEyebrow: 'INDEPENDENT TECHNOLOGY COMPANY', aboutText: 'Creatarsh is a parent technology brand bringing focused digital products and experiences under one roof.', footerText: 'BUILD. DESIGN. LAUNCH.', logoUrl: '/assets/creatarsh-logo.png', divisions: [{name:'Tools',slug:'tools',url:'/#contact',icon:'✳',description:'Focused online utilities that help people create, convert and get everyday work done.'},{name:'Platforms',slug:'platforms',url:'/#contact',icon:'⌘',description:'Digital destinations that connect people, businesses, creators and services.'},{name:'Softwares',slug:'softwares',url:'/#contact',icon:'▦',description:'Practical business systems that bring operations, information and teams together.'},{name:'AI',slug:'ai',url:'/#contact',icon:'◈',description:'Intelligent products and workflows exploring useful applications of artificial intelligence.'},{name:'Commerce',slug:'commerce',url:'/#contact',icon:'↗',description:'Online commerce experiences, digital stores and tools for modern businesses.'},{name:'Studio',slug:'studio',url:'/#contact',icon:'✺',description:'Creative technology, design experiences and digital media capabilities.'}], products:[{name:'RHN Tools',category:'COMMERCE',description:'An online commerce experience for hardware tools and sewing machine parts.',status:'Existing product',url:'/#products'},{name:'SHOMIC',category:'AI / CREATIVE',description:'A music creation platform exploring tools for making, shaping and sharing music.',status:'In development',url:'/#products'},{name:'Business Systems',category:'SOFTWARES',description:'A product family for inventory, customer relationships and business operations.',status:'Planned',url:''},{name:'Everyday Digital Tools',category:'TOOLS',description:'Useful browser-based utilities for documents, creators and productivity.',status:'Planned',url:''}], capabilities:[{title:'Tools that make work lighter.',tag:'MAKE',description:'Small, focused utilities for everyday tasks, creators and curious minds.',icon:'✳',tone:'violet'},{title:'Platforms that bring people together.',tag:'CONNECT',description:'Digital spaces designed around discovery, access and useful connections.',icon:'◎',tone:'orange'},{title:'Systems that help businesses move.',tag:'OPERATE',description:'Clearer workflows, connected information and practical business software.',icon:'▦',tone:'blue'},{title:'Creative technology with a pulse.',tag:'IMAGINE',description:'New ways to create, shape and experience digital media and music.',icon:'✺',tone:'pink'}], principles:[{title:'Useful first',description:'Start with real needs and make technology easier to use.'},{title:'Connected at the core',description:'Build shared foundations that help products work better together.'},{title:'Independent by design',description:'Give every product room to develop its own identity and experience.'},{title:'Always evolving',description:'Learn, improve and expand one meaningful product at a time.'}], theme:{accent:'#a7e66b',secondary:'#8b75ee',surface:'#ffffffb8',background:'#f5f7f3',text:'#17251d',glassBlur:18}, sectionVisibility:{intro:true,ecosystem:true,capabilities:true,roadmap:true,products:true,principles:true,contact:true}, seo:{title:'Creatarsh — Build. Design. Launch.',description:'A connected technology ecosystem across digital tools, platforms, business software, AI, commerce and creative technology.'}, navigation:[{label:'Ecosystem',url:'#ecosystem'},{label:'Explore',url:'#capabilities'},{label:'Products',url:'#products'},{label:'About',url:'#about'},{label:'Get in touch',url:'#contact'}] });
   if (!await Service.countDocuments()) await Service.insertMany([
     { title: 'Web Development', description: 'Fast, scalable websites and web applications.', icon: '</>', features: ['Responsive UI', 'Modern architecture', 'Deployment'], startingPrice: 15000, timeline: '1–4 weeks', order: 1 },
     { title: 'App Development', description: 'Cross-platform mobile apps built around your workflow.', icon: '▣', features: ['Android & iOS', 'API integration', 'App launch'], startingPrice: 25000, timeline: '3–8 weeks', order: 2 },
@@ -193,9 +243,10 @@ async function seed() {
   ]);
 
 }
-mongoose.connection.once('connected', () => { seed().then(async () => { await ServicePackage.updateMany({ bookingAmount: { $exists: false } }, { $set: { bookingAmount: 499 } }); }).catch(err => console.error('Seed/migration failed:', err.message)); });
+mongoose.connection.once('connected', () => { seed().then(async () => { await ServicePackage.updateMany({ bookingAmount: { $exists: false } }, { $set: { bookingAmount: 499 } }); }).catch(err => console.error('Seed/migration failed.')); });
 
 // ---------- Public API ----------
+healthRoutes(app, { isDatabaseReady: () => dbReady });
 app.get('/api/health', (req, res) => res.json({ ok: true, database: dbReady, service: 'creatarsh-api' }));
 app.get('/api/public/tools', async (req, res) => {
   if (!dbReady) return res.status(503).json({ message: 'Digital tools are temporarily unavailable because the database is not connected.' });
@@ -253,7 +304,7 @@ app.post('/api/customer/bookings', requireCustomer, async (req,res) => {
     });
     await Notification.create({recipientType:'customer',recipient:c._id,title:'Booking enquiry received',message:`Your ${product.name} enquiry ${lead.enquiryId} has been received. Creatarsh will contact you to discuss scope, quotation, timeline and next steps.`,link:'/account'});
     res.status(201).json({ok:true,orderId:o.orderId,order:o,package:{code:product.code,name:product.name,price:Number(product.price||0)},enquiry:lead});
-  } catch(e) { console.error('Booking error:',e.message); res.status(400).json({message:'Could not create booking enquiry.'}); }
+  } catch(e) { console.error('Booking error.'); res.status(400).json({message:'Could not create booking enquiry.'}); }
 });
 
 app.get('/api/public/portfolio/:slug', async (req, res) => {
@@ -268,6 +319,7 @@ app.get('/api/public/portfolio/:slug', async (req, res) => {
 });
 
 app.get('/api/public/content', async (req, res) => {
+  if (!dbReady) return res.status(503).json({ message: 'Website content is temporarily unavailable.' });
   try {
     const [services, portfolio, testimonials, faqs, banners, site] = await Promise.all([
       Service.find({ active: true }).sort({ order: 1, createdAt: -1 }), Portfolio.find({ active: true }).sort({ order: 1, createdAt: -1 }),
@@ -287,7 +339,7 @@ app.post('/api/public/leads', async (req, res) => {
 });
 
 // ---------- Auth ----------
-app.post('/api/manager/login', async (req, res) => {
+app.post('/api/manager/login', limitAuth, async (req, res) => {
   const username = String(req.body.username || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   if (!username || !password) return res.status(400).json({ message: 'Username and password are required.' });
@@ -301,7 +353,7 @@ app.post('/api/manager/login', async (req, res) => {
     manager.lastLoginAt = new Date();
     await manager.save();
     res.json({ token: signManager(manager), manager: { username: manager.username, role: manager.role } });
-  } catch (e) { console.error('Manager login failed:', e.message); res.status(500).json({ message: 'Manager login failed.' }); }
+  } catch (e) { console.error('Manager login failed.'); res.status(500).json({ message: 'Manager login failed.' }); }
 });
 app.get('/api/manager/me', requireManager, async (req, res) => res.json({ manager: { username: req.auth.username, role: req.auth.role } }));
 app.post('/api/manager/change-password', requireManager, async (req, res) => {
@@ -309,13 +361,13 @@ app.post('/api/manager/change-password', requireManager, async (req, res) => {
   const current = String(req.body.currentPassword || ''), next = String(req.body.newPassword || ''); if (next.length < 8) return res.status(400).json({ message: 'New password must be at least 8 characters.' });
   const m = await Manager.findById(req.auth.sub); if (!m || !(await bcrypt.compare(current, m.passwordHash))) return res.status(401).json({ message: 'Current password is incorrect.' }); m.passwordHash = await bcrypt.hash(next, 12); await m.save(); res.json({ message: 'Password updated.' });
 });
-app.post('/api/customer/register', async (req, res) => {
+app.post('/api/customer/register', limitAuth, async (req, res) => {
   if (!dbReady) return res.status(503).json({ message: 'Customer registration is temporarily unavailable.' });
   const name = String(req.body.name || '').trim(), email = String(req.body.email || '').trim().toLowerCase(), password = String(req.body.password || '');
   if (!name || !email || password.length < 8) return res.status(400).json({ message: 'Name, valid email and a password of at least 8 characters are required.' });
   try { if (await Customer.findOne({ email })) return res.status(409).json({ message: 'An account with this email already exists.' }); const c = await Customer.create({ name, email, phone: req.body.phone, company: req.body.company, passwordHash: await bcrypt.hash(password, 12), lastLoginAt: new Date() }); const authToken=signCustomer(c); res.status(201).json({ token: authToken, accessToken: authToken, customer: { id: c._id, name: c.name, email: c.email, phone: c.phone, company: c.company }, user: { id: c._id, name: c.name, email: c.email, phone: c.phone, company: c.company } }); } catch (e) { res.status(400).json({ message: 'Could not create customer account.' }); }
 });
-app.post('/api/customer/login', async (req, res) => {
+app.post('/api/customer/login', limitAuth, async (req, res) => {
   if (!dbReady) return res.status(503).json({ message: 'Customer login is temporarily unavailable. Please try again shortly.' });
   const email = String(req.body.email || '').trim().toLowerCase(), password = String(req.body.password || '');
   try { const c = await Customer.findOne({ email, active: true }); if (!c || !(await bcrypt.compare(password, c.passwordHash))) return res.status(401).json({ message: 'Invalid email or password.' }); c.lastLoginAt = new Date(); await c.save(); const authToken=signCustomer(c); res.json({ token: authToken, accessToken: authToken, customer: { id: c._id, name: c.name, email: c.email, phone: c.phone, company: c.company }, user: { id: c._id, name: c.name, email: c.email, phone: c.phone, company: c.company } }); } catch (e) { res.status(500).json({ message: 'Customer login failed.' }); }
@@ -353,7 +405,7 @@ app.post('/api/customer/payments/razorpay/order',requireCustomer,async(req,res)=
     if(!customerDoc||!customerDoc.active)return res.status(401).json({message:'Customer account is unavailable.'});
     const order=await Order.create({orderId:localOrderId,customer:customerDoc._id,productType:'SERVICE',productCode:product.code,productName:product.name,packagePrice:Number(product.price||0),bookingAmount:amount,amount,status:'PENDING_PAYMENT',business:String(b.company||customerDoc.company||'').trim(),requirements:String(b.requirements).trim(),acceptedTermsVersion:b.termsVersion||'2026-10',privacyNoticeVersion:b.privacyVersion||'2026-10',notes:'Booking payment collected through Razorpay checkout.',razorpayOrderId:gateway.id});
     res.json({keyId:RAZORPAY_KEY_ID,orderId:gateway.id,localOrderId:order.orderId,amount:gateway.amount,currency:gateway.currency||'INR',name:'Creatarsh',description:`${product.name} — booking payment`,prefill:{name:customerDoc.name||'',email:customerDoc.email||'',contact:customerDoc.phone||''}});
-  }catch(e){console.error('Razorpay order creation failed:',e.message);res.status(502).json({message:'Could not start checkout. Please try again or request a quote.'});}
+  }catch(e){console.error('Razorpay order creation failed.');res.status(502).json({message:'Could not start checkout. Please try again or request a quote.'});}
 });
 app.post('/api/customer/payments/razorpay/verify',requireCustomer,async(req,res)=>{
   if(!dbReady||!RAZORPAY_KEY_SECRET)return res.status(503).json({message:'Payment verification is temporarily unavailable.'});
@@ -373,7 +425,7 @@ app.post('/api/customer/payments/razorpay/verify',requireCustomer,async(req,res)
     order.status=Number(order.amount)<Number(order.packagePrice)?'PARTIALLY_PAID':'PAID';order.razorpayPaymentId=paymentId;order.razorpaySignature=signature;order.notes='Booking payment verified and captured through Razorpay.';await order.save();
     await Payment.updateOne({transactionId:paymentId},{$set:{transactionId:paymentId,customer:order.customer,amount:Number(order.amount),gateway:'RAZORPAY',status:'SUCCESS',paidAt:new Date(),note:`Booking payment for ${order.productName} (${order.orderId})`}},{upsert:true});
     res.json({ok:true,orderId:order.orderId,productName:order.productName,amount:order.amount});
-  }catch(e){console.error('Razorpay verification failed:',e.message);res.status(502).json({message:'Could not verify the payment right now. Contact support with payment ID '+paymentId+'.'});}
+  }catch(e){console.error('Razorpay verification failed.');res.status(502).json({message:'Could not verify the payment right now. Contact support with payment ID '+paymentId+'.'});}
 });
 app.post('/api/webhooks/razorpay',async(req,res)=>{
   if(!RAZORPAY_WEBHOOK_SECRET)return res.status(503).json({message:'Payment webhook is not configured.'});
@@ -483,8 +535,15 @@ app.put('/api/manager/site', requireManager, async (req, res) => {
 // ---------- Error / start ----------
 app.use('/api', (req, res) => res.status(404).json({ message: 'API route not found.' }));
 app.use((err, req, res, next) => {
-  console.error('Unhandled request error:', err.message);
+  if (err.code === 'CORS_ORIGIN_DENIED') return res.status(403).json({ message: 'Origin not allowed.' });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid JSON.' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ message: 'Request too large.' });
+  console.error('Unhandled request error.');
   if (res.headersSent) return next(err);
   res.status(500).json({ message: 'Something went wrong on the server.' });
 });
-app.listen(PORT, '0.0.0.0', () => console.log(`Creatarsh server running on 0.0.0.0:${PORT}`));
+if (require.main === module) {
+  const host = config.isProduction ? '0.0.0.0' : '127.0.0.1';
+  app.listen(PORT, host, () => console.log(`Creatarsh server running on ${host}:${PORT}`));
+}
+module.exports = app;

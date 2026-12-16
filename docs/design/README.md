@@ -1,0 +1,35 @@
+# Current corporate main
+
+| Screen | Desktop | Mobile |
+|---|---|---|
+| Corporate homepage | [PNG](corporate/home-desktop.png) | [PNG](corporate/home-mobile.png) |
+| Manager login | [PNG](corporate/login-desktop.png) | [PNG](corporate/login-mobile.png) |
+| Manager dashboard | [PNG](corporate/dashboard-desktop.png) | [PNG](corporate/dashboard-mobile.png) |
+
+The following evidence is for the uploaded baseline, before integration with the later corporate site.
+
+# Design evidence
+
+These are actual viewport captures of the supplied website and the Phase 0 working tree, on a new local MongoDB with only built-in seeds and synthetic identities. Click a capture for full resolution. Never use the prices, dashboard totals or sample account as operational evidence.
+
+Chromium 156.0.8078.79 with Playwright 1.62.0, 1440 × 960 desktop and 390 × 844 mobile CSS pixels, scale 1, reduced motion. Third-party requests and service workers were blocked to isolate the test. Fonts and external media can differ online. The browser received genuine tokens from local login. No API responses were mocked.
+
+| Page | URL | Original desktop | Original mobile | Phase 0 desktop | Phase 0 mobile |
+|---|---|---|---|---|---|
+| Home | `/` | [PNG](before/home-desktop.png) | [PNG](before/home-mobile.png) | [PNG](after/home-desktop.png) | [PNG](after/home-mobile.png) |
+| Login | `/login` | [PNG](before/login-desktop.png) | [PNG](before/login-mobile.png) | [PNG](after/login-desktop.png) | [PNG](after/login-mobile.png) |
+| Service catalogue | `/services` | [PNG](before/catalogue-desktop.png) | [PNG](before/catalogue-mobile.png) | [PNG](after/catalogue-desktop.png) | [PNG](after/catalogue-mobile.png) |
+| Plan catalogue | `/buy` | [PNG](before/plans-desktop.png) | [PNG](before/plans-mobile.png) | [PNG](after/plans-desktop.png) | [PNG](after/plans-mobile.png) |
+| Alternate products | `/customer/products.html` | [PNG](before/products-desktop.png) | [PNG](before/products-mobile.png) | [PNG](after/products-desktop.png) | [PNG](after/products-mobile.png) |
+| Tools | `/tools` | [PNG](before/tools-desktop.png) | [PNG](before/tools-mobile.png) | [PNG](after/tools-desktop.png) | [PNG](after/tools-mobile.png) |
+| Resume Studio | `/tools/resume/` | [PNG](before/resume-desktop.png) | [PNG](before/resume-mobile.png) | [PNG](after/resume-desktop.png) | [PNG](after/resume-mobile.png) |
+| Customer account | `/account` | [PNG](before/account-desktop.png) | [PNG](before/account-mobile.png) | [PNG](after/account-desktop.png) | [PNG](after/account-mobile.png) |
+| Business dashboard shell | `/customer/business-dashboard.html` | [PNG](before/business-desktop.png) | [PNG](before/business-mobile.png) | [PNG](after/business-desktop.png) | [PNG](after/business-mobile.png) |
+| Manager overview | `/manager/` | [PNG](before/dashboard-desktop.png) | [PNG](before/dashboard-mobile.png) | [PNG](after/dashboard-desktop.png) | [PNG](after/dashboard-mobile.png) |
+
+## Reading the captures
+
+- The original tools listing requested missing root JS and CSS. Phase 0 serves both. The manager overview and account use a local demo identity. The account still masks some missing requests as empty.
+- The business shell originally requested missing resources. Corrected links now show the real API error. There is no successful tenant dashboard to capture. The alternate products API also returns 404.
+- Resume Studio measured a 534 px document width at a 390 px mobile viewport. Manager controls wrap tightly. These remain design backlog items. No visual redesign or changes to colors, logos, fonts or shared stylesheets were made.
+- To repeat, use the disposable setup, keep service workers disabled in a clean profile, use the viewports above, visit the listed paths and wait for network idle. Sign in as the synthetic customer for account/business and the synthetic manager for overview. Do not capture credentials.

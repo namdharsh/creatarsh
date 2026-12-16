@@ -1,10 +1,38 @@
 node_modules/
-.env
 .DS_Store
 uploads/*
 !uploads/.gitkeep
 
 # Environment variants are local secrets; commit only the safe template.
-.env.*
+.env*
 !.env.example
-!server/.env.example
+
+# Local credentials, signing material and private storage
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+key.properties
+.npmrc
+.netrc
+*credentials*.json
+*service-account*.json
+private/
+backups/
+dumps/
+*.bson
+*.log
+*.zip
+*.tar.gz
+coverage/
+.cache/
+__pycache__/
+.dart_tool/
+.flutter-plugins*
+build/
+local.properties
+android/.gradle/
+**/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java

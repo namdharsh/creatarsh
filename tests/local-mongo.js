@@ -1,0 +1,94 @@
+'use strict';
+// Explicit opt-in only. Never accept a database URI from the shell or a .env file.
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { randomBytes } = require('node:crypto');
+const { once } = require('node:events');
+const fs = require('node:fs/promises');
+const { createRequire } = require('node:module');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+const { setTimeout: sleep } = require('node:timers/promises');
+const secret = () => randomBytes(32).toString('hex');
+const mongoose = createRequire(require.resolve('../server/server'))('mongoose');
+
+async function run() {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'creatarsh-test-'));
+  const probe = net.createServer().listen(0, '127.0.0.1');
+  await once(probe,'listening');
+  const port = probe.address().port;
+  await new Promise(resolve => probe.close(resolve));
+  const db = spawn('mongod', ['--bind_ip','127.0.0.1','--dbpath',directory,'--port',String(port),
+    '--setParameter','diagnosticDataCollectionEnabled=false'], {stdio:['ignore','pipe','ignore']});
+  let server;
+  try {
+    // Only connect after this specific child confirms that it owns the port.
+    await new Promise((resolve,reject) => {
+      const timeout = setTimeout(() => reject(Error('Mongo startup timeout')),20000);
+      db.once('error',reject);
+      db.once('exit',()=>reject(Error('Mongo exited')));
+      let tail = '';
+      db.stdout.on('data',chunk=>{
+        tail = (tail + chunk.toString()).slice(-16384);
+        if (tail.includes('Waiting for connections')) { clearTimeout(timeout); resolve(); }
+      });
+      timeout.unref();
+    });
+    for (const key of Object.keys(process.env)) if (/^(MONGODB_|MANAGER_|CUSTOMER_|CORS_|RAZORPAY_|PORT$)/.test(key)) delete process.env[key];
+    const password = secret();
+    Object.assign(process.env, {
+      NODE_ENV:'test', MONGODB_URI:'mongodb://127.0.0.1:'+port+'/creatarsh_phase0',
+      MANAGER_JWT_SECRET:secret(), CUSTOMER_JWT_SECRET:secret(),
+      MANAGER_INITIAL_USERNAME:'demo-manager', MANAGER_INITIAL_PASSWORD:password
+    });
+    const app = require('../server/server');
+    server = app.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    const base = 'http://127.0.0.1:'+server.address().port;
+    async function check(url, expected, body, token) {
+      const headers = { 'Content-Type':'application/json' };
+      if (token) headers.Authorization = 'Bearer ' + token;
+      const res = await fetch(base + url, {method:body?'POST':'GET',headers,body:JSON.stringify(body),signal:AbortSignal.timeout(6000)});
+      assert.equal(res.status,expected,url);
+      console.log(url, res.status);
+      return res.json();
+    }
+    await mongoose.connection.asPromise();
+    const { Manager, Customer, Service, ServicePackage } = mongoose.models;
+    for (let i=0; i<100 && !(await Manager.exists({}) && await Service.exists({isDigitalTool:true}) && await ServicePackage.exists({})); i++) await sleep(100);
+    await check('/ready',200);
+    await check('/api/public/content',200);
+    assert.ok((await check('/api/public/tools',200)).count > 0);
+    assert.ok((await check('/api/public/pricing',200)).packages.length > 0);
+    const account = { name:'Demo Customer', email:'demo@example.invalid', password };
+    await check('/api/customer/register',201,account);
+    await check('/api/customer/register',409,account);
+    const {token: customer} = await check('/api/customer/login',200,account);
+    const {token: manager} = await check('/api/manager/login',200,{username:'demo-manager',password});
+    assert.ok(customer && manager);
+    await check('/api/customer/me',200,undefined,customer);
+    await check('/api/manager/dashboard',200,undefined,manager);
+    await check('/api/manager/me',401,undefined,customer);
+    await check('/api/customer/me',401,undefined,manager);
+    await check('/api/customer/payments/razorpay/order',503,{},customer);
+    await Manager.updateOne({username:'demo-manager'},{$set:{active:false}});
+    await Customer.updateOne({email:account.email},{$set:{active:false}});
+    await check('/api/manager/me',401,undefined,manager);
+    await check('/api/customer/me',401,undefined,customer);
+    console.log('PASS: disposable database, registration, role separation, disabled users and disabled checkout.');
+  } finally {
+    server?.close();
+    await mongoose.disconnect();
+    if (db.pid && db.exitCode === null && db.signalCode === null) {
+      const stopped = once(db,'exit');
+      db.kill('SIGTERM');
+      await stopped;
+    }
+    await fs.rm(directory,{recursive:true,force:true});
+  }
+}
+run().catch(error => {
+  console.error('Local integration failed. Check mongod on PATH and the last reported step.', error.code || error.name);
+  process.exitCode = 1;
+});

@@ -3,7 +3,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const ignored = new Set(['node_modules', '.git', 'uploads', 'build', 'dist']);
-const roots = ['server', 'manager', 'customer'];
+const roots = ['server', 'manager', 'customer', 'tests', 'scripts'];
 const files = [];
 function walk(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

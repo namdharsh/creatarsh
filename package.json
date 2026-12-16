@@ -3,11 +3,22 @@
   "version": "1.0.0",
   "private": true,
   "engines": {
-    "node": ">=20"
+    "node": "24.22.3",
+    "npm": "11.19.1"
   },
   "scripts": {
     "start": "node server/server.js",
-    "dev": "node --watch server/server.js"
+    "dev": "node --watch server/server.js",
+    "test:tools": "node tests/digital-tools-smoke.js",
+    "check:env": "node scripts/check-env.js",
+    "check:syntax": "node scripts/check-syntax.js",
+    "test:resume": "node customer/tools/resume/tests/smoke-test.js",
+    "test:phase0": "node --test tests/phase0.test.js tests/corporate.test.js",
+    "test:server": "node --test --test-reporter=./scripts/test-summary.js server/test/*.test.js",
+    "test": "npm run test:tools && npm run test:resume && npm run test:phase0 && npm run test:server",
+    "verify": "npm run check:env && npm run check:syntax && npm test",
+    "inventory": "node scripts/inventory.js",
+    "test:mongo": "node tests/local-mongo.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -18,5 +29,6 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.9.5"
-  }
+  },
+  "packageManager": "npm@11.19.1"
 }
