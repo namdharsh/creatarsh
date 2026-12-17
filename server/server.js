@@ -35,7 +35,7 @@ if (config.identityEnabled) {
   // Preserve existing navigation and add an account link only during rollout.
   const home = require('node:fs').readFileSync(path.join(CUSTOMER_DIR,'index.html'),'utf8')
     .replace('<button class="menu-toggle"', '<a class="nav-contact" href="/workspace">Workspace</a><button class="menu-toggle"');
-  app.get('/',(req,res)=>res.type('html').send(home));
+  if (!config.storefrontEnabled) app.get('/',(req,res)=>res.type('html').send(home));
   app.post('/api/customer/register', (req,res)=>res.status(410).json({message:'Register through /workspace.'}));
 }
 app.use(express.json({ limit: '8mb', verify: (req, res, buf) => { if (req.originalUrl === '/api/webhooks/razorpay') req.rawBody = Buffer.from(buf); } }));

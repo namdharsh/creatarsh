@@ -1,6 +1,12 @@
-# CREATARSH · Phase 1
+# CREATARSH · Phase 2
 
 The current website serves the corporate overview at / and the [Website Control Centre](docs/WEBSITE_CMS_MANAGER.md) at /manager/. Production release is blocked. Start with [implementation status](docs/IMPLEMENTATION_STATUS.md). Older phase reports, deployment notes and Flutter READMEs reflect other revisions and are historical references.
+
+## Storefront and content studio
+
+Phase 2 is opt-in. Set both STOREFRONT_ENABLED=1 and IDENTITY_ENABLED=1 only in a prepared environment. The storefront serves the public catalogue, pricing, search, contact, policies and existing Resume Studio. The personal dashboard is at /dashboard and authorized content staff work at /admin. The corporate site stays the default. The old manager can still manage the separate corporate version.
+
+Use the [rollout, editing and rollback guide](docs/PHASE_2_OPERATIONS.md) before starting a database-backed instance. It covers a read-only preflight, replica set, private developer inbox and distinct editor and publisher identities. See the [storefront and CMS contracts](docs/STOREFRONT_API.md), [test evidence](docs/PHASE_2_TESTS.md), [screenshots](docs/design/README.md) and [previous phase gate](docs/PHASE_1_STATUS.md). No runtime dependency or lockfile change is required.
 
 ## Identity and workspaces
 
@@ -37,10 +43,13 @@ npm run test:mongo  # optional, needs mongod on PATH, uses its own temporary DB
 npm run test:identity:unit
 npm run test:identity  # mongod on PATH, disposable replica set, test mail
 npm run test:identity:browser  # also needs Playwright and Chromium
+npm run test:storefront:unit
+npm run test:storefront  # ephemeral replica set and test mail
+npm run test:storefront:browser  # requires Playwright and Chromium
 npm run inventory   # rewrites the two generated reference tables
 npm run verify      # includes inherited tests, currently exits 1
 ```
 
 The existing 72 server tests currently have **35 failures**. CI runs them and must remain red until the outstanding contracts are resolved. There is no separate JavaScript build or lint script. Read the [results](docs/TEST_BASELINE.md), [route/model inventory](docs/ROUTES_AND_MODELS.md), [client comparison](docs/CLIENT_API_MATRIX.md), [source inventory](docs/PLATFORM_BASELINE.md), [screenshots](docs/design/README.md), [decisions and migration strategy](docs/DECISIONS.md) and [release and rotation runbook](docs/RELEASE_SAFETY.md).
 
-The only canonical web origin is https://creatarsh.in. Existing /api paths are compatibility routes. Identity mode adds 39 method/path pairs under /api/v1. No live payments, deployments, commercial changes or migrations are authorized by this document.
+The only canonical web origin is https://creatarsh.in. Existing /api paths are compatibility routes. Identity mode adds 39 method/path pairs under /api/v1. Storefront mode adds another five. No live payments, deployments, commercial changes or migrations are authorized by this document.

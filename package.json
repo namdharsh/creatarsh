@@ -15,7 +15,7 @@
     "test:resume": "node customer/tools/resume/tests/smoke-test.js",
     "test:phase0": "node --test tests/phase0.test.js tests/corporate.test.js",
     "test:server": "node --test --test-reporter=./scripts/test-summary.js server/test/*.test.js",
-    "test": "npm run test:tools && npm run test:resume && npm run test:phase0 && npm run test:identity:unit && npm run test:server",
+    "test": "npm run test:tools && npm run test:resume && npm run test:phase0 && npm run test:identity:unit && npm run test:storefront:unit && npm run test:server",
     "verify": "npm run check:env && npm run check:syntax && npm test",
     "inventory": "node scripts/inventory.js",
     "test:mongo": "node tests/local-mongo.js",
@@ -23,6 +23,10 @@
     "test:identity": "node tests/local-mongo.js --phase1",
     "test:identity:mail": "node tests/identity-mail.js",
     "test:identity:browser": "node tests/local-mongo.js --phase1 --browser",
+    "test:storefront:unit": "node --test tests/storefront.test.js",
+    "storefront:preflight": "node server/storefront/preflight.js",
+    "test:storefront": "node tests/local-mongo.js --phase2",
+    "test:storefront:browser": "node tests/local-mongo.js --phase2 --browser",
     "identity:migrate": "node server/identity/migrate.js"
   },
   "dependencies": {

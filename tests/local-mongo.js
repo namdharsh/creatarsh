@@ -13,7 +13,8 @@ const { setTimeout: sleep } = require('node:timers/promises');
 const secret = () => randomBytes(32).toString('hex');
 const mongoose = createRequire(require.resolve('../server/server'))('mongoose');
 
-const phase1 = process.argv.includes('--phase1');
+const phase2=process.argv.includes('--phase2');
+const phase1 = phase2 || process.argv.includes('--phase1');
 async function availablePort() {
   const server=net.createServer().listen(0,'127.0.0.1');
   await once(server,'listening');
@@ -44,7 +45,7 @@ async function run() {
       });
       timeout.unref();
     });
-    for (const key of Object.keys(process.env)) if (/^(IDENTITY_|SMTP_|MONGODB_|MANAGER_|CUSTOMER_|CORS_|RAZORPAY_|PORT$)/.test(key)) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (/^(STOREFRONT_|IDENTITY_|SMTP_|MONGODB_|MANAGER_|CUSTOMER_|CORS_|RAZORPAY_|PORT$)/.test(key)) delete process.env[key];
     process.env.IDENTITY_ENABLED='0';
     const password = secret();
     Object.assign(process.env, {
@@ -65,8 +66,19 @@ async function run() {
         }
       } finally {await client.close();}
       httpPort=await availablePort();
-      Object.assign(process.env,{PORT:String(httpPort),IDENTITY_ENABLED:'1',
+      Object.assign(process.env,{PORT:String(httpPort),IDENTITY_ENABLED:'1',STOREFRONT_ENABLED:phase2?'1':'0',
         IDENTITY_ORIGIN:'http://127.0.0.1:'+httpPort, SMTP_HOST:'127.0.0.1',SMTP_FROM:'accounts@creatarsh.in'});
+      if (phase2) {
+        const output=require('node:child_process').execFileSync(process.execPath,
+          [require.resolve('../server/storefront/preflight')],{env:process.env,encoding:'utf8',timeout:18000});
+        assert.equal(JSON.parse(output).collectionsToCreate,2);
+        const check=new mongoose.mongo.MongoClient(process.env.MONGODB_URI);
+        try {
+          const names=(await check.db().listCollections({},{nameOnly:true}).toArray()).map(c=>c.name);
+          assert.ok(!names.some(name=>name.startsWith('storefront')));
+        } finally {await check.close();}
+        console.log('PASS fresh database CLI preflight created no storefront collections');
+      }
       // Test transport only. Exercise the real mail adapter and capture links in memory.
       createRequire(require.resolve('../server/server'))('nodemailer').createTransport=()=>({
         sendMail:async message=>{
@@ -98,7 +110,8 @@ async function run() {
         await sleep(100);
       }
       await check('/ready',200);
-      const suite=process.argv.includes('--browser')?'./workspace-browser':'./identity-integration';
+      const browser=process.argv.includes('--browser');
+      const suite=phase2?(browser?'./storefront-browser':'./storefront-integration'):(browser?'./workspace-browser':'./identity-integration');
       await require(suite).run(base,messages,mongoose);
       return;
     }

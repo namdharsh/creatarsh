@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
 
 async function run(base,messages) {
-  const out='docs/design/phase1';
+  const out=process.env.PHASE1_SCREENSHOTS || 'docs/design/phase1';
   await fs.mkdir(out,{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',
     args:['--disable-background-networking']});

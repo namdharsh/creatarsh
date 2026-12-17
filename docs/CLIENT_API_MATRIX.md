@@ -4,6 +4,21 @@
 
 Browser calls were reviewed manually, expanding modes and CMS keys. Dart request literals come from the service files plus the admin screen. Query strings are omitted, placeholders are normalized and repeated calls in a file are collapsed. Includes dormant clients and the opt-in preview. corporate.js is the current public client. Refresh the reviewed list in scripts/inventory.js when the UI changes. MATCH describes registration only. MISSING falls through to JSON 404.
 
+## Phase 2 storefront
+
+8 additional calls match in storefront mode. The public pages are rendered server-side. Phase 1 account calls also remain active.
+
+| Caller | Method | API path | Result |
+|---|---|---|---|
+| `customer/js/storefront.js` | POST | `/api/public/leads` | MATCH · public |
+| `customer/js/workspace.js` | GET | `/api/v1/storefront` | MATCH · published only |
+| `customer/js/content-admin.js` | GET | `/api/v1/session` | MATCH · optional session |
+| `customer/js/content-admin.js` | GET | `/api/v1/cms` | MATCH · CMS editor |
+| `customer/js/content-admin.js` | GET | `/api/v1/cms/revisions/:number` | MATCH · CMS editor |
+| `customer/js/content-admin.js` | POST | `/api/v1/cms/revisions` | MATCH · CMS editor |
+| `customer/js/content-admin.js` | POST | `/api/v1/cms/revisions/:number/:operation` | MATCH · CMS action + step-up where required |
+| `customer/js/content-admin.js` | POST | `/api/v1/platform/challenge` | MATCH · platform access |
+
 ## Phase 1 workspace
 
 34 additional workspace calls match with IDENTITY_ENABLED=1. This list is separate from the historical matrix below. Legacy preview and workspace mode cannot run together.
@@ -23,8 +38,8 @@ Browser calls were reviewed manually, expanding modes and CMS keys. Dart request
 | `customer/js/workspace.js` | POST | `/api/v1/workspaces/switch` | MATCH · session + membership |
 | `customer/js/workspace.js` | POST | `/api/v1/invitations/preview` | MATCH · session + recipient |
 | `customer/js/workspace.js` | POST | `/api/v1/invitations/accept` | MATCH · session + recipient |
-| `customer/js/workspace.js` | POST | `/api/v1/platform/challenge` | MATCH · platform admin |
-| `customer/js/workspace.js` | POST | `/api/v1/platform/confirm` | MATCH · platform admin + email |
+| `customer/js/workspace.js` | POST | `/api/v1/platform/challenge` | MATCH · platform access |
+| `customer/js/workspace.js` | POST | `/api/v1/platform/confirm` | MATCH · platform access + email |
 | `customer/js/workspace.js` | GET | `/api/v1/platform/audit` | MATCH · platform admin + step-up |
 | `customer/js/workspace.js` | GET | `/api/v1/businesses/:businessId/members` | MATCH · member · team |
 | `customer/js/workspace.js` | POST | `/api/v1/businesses/:businessId/invitations` | MATCH · member · team |

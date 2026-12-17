@@ -13,7 +13,7 @@ const unique = {unique:true};
 const ttl = {expireAfterSeconds:0};
 const User = model('Identity', {
   email:requiredText, name:requiredText, passwordHash:{type:String,select:false}, verifiedAt:Date,
-  active:{type:Boolean,default:true}, platformRole:{type:String,enum:['none','admin'],default:'none'},
+  roleVersion:{type:Number,default:0}, active:{type:Boolean,default:true}, platformRole:{type:String,enum:['none','admin','editor','publisher'],default:'none'},
   customerId:oid, managerId:oid, migrationId:String, revision:{type:Number,default:0}
 }, [[{email:1},unique],[{customerId:1},{unique:true,sparse:true}],[{managerId:1},{unique:true,sparse:true}]]);
 const Session = model('IdentitySession', {

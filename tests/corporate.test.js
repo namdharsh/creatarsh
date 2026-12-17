@@ -3,7 +3,7 @@ const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {once} = require('node:events');
 for (const key of Object.keys(process.env)) {
-  if (/^(?:IDENTITY_|SMTP_|MONGODB_|MANAGER_|CUSTOMER_|RAZORPAY_|CORS_|JWT_|PORT$|LEGACY_PREVIEW$)/.test(key)) delete process.env[key];
+  if (/^(?:STOREFRONT_|IDENTITY_|SMTP_|MONGODB_|MANAGER_|CUSTOMER_|RAZORPAY_|CORS_|JWT_|PORT$|LEGACY_PREVIEW$)/.test(key)) delete process.env[key];
 }
 process.env.NODE_ENV = 'test';
 const app = require('../server/server');

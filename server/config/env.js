@@ -61,13 +61,25 @@ function loadConfig(env = process.env) {
       }
     }
   }
+  const storefrontEnabled=env.STOREFRONT_ENABLED==='1';
+  const mediaOrigin=env.STOREFRONT_MEDIA_ORIGIN||'';
+  if (!['0','1'].includes(env.STOREFRONT_ENABLED??'0') || (storefrontEnabled && !identityEnabled)) {
+    errors.push('STOREFRONT_ENABLED must be 0 or 1 and requires identity when enabled.');
+  }
+  if (mediaOrigin) {
+    try {
+      const u=new URL(mediaOrigin);
+      if (u.protocol!=='https:' || u.origin!==mediaOrigin || !/^[a-z0-9.-]+\.[a-z]+$/.test(u.hostname)
+        || u.port || /(^|\.)creatarsh\.in$/.test(u.hostname)) throw Error();
+    } catch { errors.push('Configure a single external HTTPS object storage origin.'); }
+  }
   if (errors.length) {
     const error = new Error(`Invalid environment configuration: ${errors.join(' ')}`);
     error.name = 'ConfigurationError';
     error.statusCode = 500;
     throw error;
   }
-  return Object.freeze({ identityEnabled, identityOrigin, legacyPreview: !identityEnabled && nodeEnv !== 'production' && env.LEGACY_PREVIEW === '1', nodeEnv, isProduction: nodeEnv === 'production', port, corsOrigins, mongoUri: env.MONGODB_URI || '' });
+  return Object.freeze({ storefrontEnabled,mediaOrigin,identityEnabled, identityOrigin, legacyPreview: !identityEnabled && nodeEnv !== 'production' && env.LEGACY_PREVIEW === '1', nodeEnv, isProduction: nodeEnv === 'production', port, corsOrigins, mongoUri: env.MONGODB_URI || '' });
 }
 
 module.exports = { loadConfig, parseCsv };

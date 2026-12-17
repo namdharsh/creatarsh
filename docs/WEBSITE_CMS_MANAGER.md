@@ -1,3 +1,5 @@
+> This page describes the default corporate CMS. When STOREFRONT_ENABLED=1, use the [Phase 2 content studio](PHASE_2_OPERATIONS.md) at /admin for the public storefront. Legacy manager changes do not publish a storefront revision.
+
 # Creatarsh Website CMS
 
 ## Manager

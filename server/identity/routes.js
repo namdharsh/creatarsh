@@ -15,9 +15,10 @@ function install(app, config, connection, directory) {
   const cookie = cookies(config);
   const mail = createMailer(config);
   const prefix='/api/v1';
+  const store=config.storefrontEnabled?require('../storefront/routes'):null;
   let ready=false;
   connection.once('connected',()=>{
-    prepare().then(()=>{ready=true;}).catch(()=>console.error('Identity setup failed. Check replica set and unique indexes.'));
+    prepare().then(()=>store?.prepare(config,connection)).then(()=>{ready=true;}).catch(()=>console.error('Identity setup failed. Check replica set and unique indexes.'));
   });
   const enabled=()=>ready && connection.readyState===1;
   app.get(['/workspace','/login','/register','/account','/forgot-password','/reset-password','/verify-email'],(req,res)=>{
@@ -29,7 +30,9 @@ function install(app, config, connection, directory) {
   const addressLimit=max=>createRateLimiter({windowMs:15*60000,max,
     keyGenerator:req=>req.route.path+'|'+digest(typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'')});
   const mailLimit=addressLimit(5);
-  app.use(prefix, createRateLimiter({max:300}),express.json({limit:'16kb'}),(req,res,next)=>{
+  app.use(prefix,createRateLimiter({max:300}));
+  if (store) app.use('/api/v1/cms/revisions',createRateLimiter({max:100}),express.json({limit:'172kb'}));
+  app.use(prefix,express.json({limit:'16kb'}),(req,res,next)=>{
     try {
       ensure(enabled(),503,'IDENTITY_UNAVAILABLE');
       cookie.protect(req,res,next);
@@ -63,7 +66,7 @@ function install(app, config, connection, directory) {
       const ctx=await authenticate(req,tx,true);
       return ctx ? overview(ctx) : null;
     });
-    if (info) return {...info,csrf:cookie.csrf(req.sessionKey)};
+    if (info) return {...info,storefront:Boolean(store),csrf:cookie.csrf(req.sessionKey)};
     return {user:null,csrf:cookie.set(res,random())};
   });
   for (const [action,purpose] of [['register','verify'],['recover','recover']]) {
@@ -120,10 +123,11 @@ function install(app, config, connection, directory) {
   records('post','/notes/:id/comments','write',(repo,req)=>repo.comment(req.params.id,req.body));
   records('patch','/notes/:id/comments/:commentId','write',(repo,req)=>repo.update(req.params.id,req.body,req.params.commentId));
   records('get','/export','export',(repo,req)=>repo.exportNotes(req.query));
-  secure('post','/platform/challenge','platform admin',accounts.challenge,
+  secure('post','/platform/challenge','platform access',ctx=>accounts.challenge(ctx,Boolean(store)),
     challenge=>mail(challenge.to,'elevate',challenge.raw),[authLimit]);
-  secure('post','/platform/confirm','platform admin + email',(ctx,req)=>accounts.confirm(ctx,req.body),null,[authLimit]);
+  secure('post','/platform/confirm','platform access + email',(ctx,req)=>accounts.confirm(ctx,req.body,Boolean(store)),null,[authLimit]);
   secure('get','/platform/audit','platform admin + step-up',accounts.platformEvents);
+  if (store) store.install({app,config,cookie,enabled,secure,route,directory});
   return enabled;
 }
 module.exports={install};

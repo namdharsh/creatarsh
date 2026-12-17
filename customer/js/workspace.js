@@ -80,13 +80,15 @@
       <div class="actions">${view==='login'?action('register','Create account')+action('recover','Forgot password?'):action('login','Back to sign in')}</div>
       </div></section>`;
   }
-  const nav={notes:'Notes',create:'New business',team:'Team',audit:'Activity',security:'Sessions',platform:'Platform'};
+  const nav={dashboard:'Overview',notes:'Notes',create:'New business',team:'Team',audit:'Activity',security:'Sessions',platform:'Platform'};
   function layout(content,keys) {
     const options=state.businesses.map(b=>`<option value="${b.id}" ${b.id===state.businessId?'selected':''}>${esc(b.name)} · ${b.role}</option>`);
     return `<div class="layout"><aside>
       <div><strong>${esc(state.user.name)}</strong><p class="small">${esc(state.user.email)}</p></div>
       <label>Workspace<select id="switch"><option value="">Personal</option>${options.join('')}</select></label>
       <nav class="navlist" aria-label="Workspace">${keys.map(key=>`<button data-action="${key}" ${page===key?'aria-current="page"':''}>${nav[key]}</button>`).join('')}</nav>
+      ${state.storefront?`<nav class="destinations" aria-label="Account links"><a href="/products">Products</a><a href="/tools">Personal tools</a>
+        ${['admin','editor','publisher'].includes(state.user.platformRole)?'<a href="/admin">Content studio</a>':''}</nav>`:''}
       </aside><section class="stack">${content}</section></div>`;
   }
   function editor(task,id='',value='',label='New note') {
@@ -141,10 +143,11 @@
     business=state.businesses.find(b=>b.id===state.businessId);
     scope=business?'/businesses/'+business.id:'/personal';
     const keys=['notes','create'];
+    if(state.storefront) keys.unshift('dashboard');
     if (business?.role==='owner') keys.push('team','audit');
     keys.push('security');
     if (state.user.platformRole==='admin') keys.push('platform');
-    if (!keys.includes(page)) page='notes';
+    if (!keys.includes(page)) page=keys[0];
     let content;
     if (link==='join'||link==='elevate') {
       const join=link==='join';
@@ -161,6 +164,16 @@
       }
       content=title(prompt,'Signed in as '+state.user.email)+
         `<div class="actions">${action(link,join?'Accept invitation':'Confirm access','')}${action('dismiss','Dismiss')}</div>`;
+    } else if (page==='dashboard') {
+      const catalog=await api('/storefront');
+      const businesses=state.businesses.map(b=>action('choose',esc(b.name)+' · '+esc(b.role),'secondary',b.id)).join('');
+      const tools=catalog.tools.map(t=>`<a class="tool-entry" href="${esc(t.path)}"><h3>${esc(t.title)}</h3><p>${esc(t.summary)}</p></a>`).join('');
+      content=title('Welcome, '+state.user.name,business?'Working in '+business.name:'Your personal workspace')+
+        `<div class="panel stack"><h2>Your workspaces</h2>
+        <div class="actions">${action('choose','Personal','secondary')}${businesses}${action('create','New business +','link')}</div>
+        ${action('notes',business?'Open team notes':'Open personal notes','')}</div>
+        <div class="panel stack"><div class="row between"><h2>Personal tools</h2><a href="/search">Search catalogue</a></div>
+        ${tools||'<p>No tools currently listed.</p>'}</div>`;
     } else if (page==='create') {
       content=title('New business','You’ll be the first owner. Invite staff from the Team page.')+
         `<form data-task="business" class="panel">${field('Business name','name','text','organization')}<button>Create workspace</button></form>`;
@@ -185,6 +198,8 @@
   }
   async function refresh(message) {
     state=await api('/session');
+    if (state.storefront && state.user && !link && ['/login','/register','/account'].includes(location.pathname))
+      history.replaceState(null,'','/dashboard');
     await render(message);
   }
   async function select(id) {
@@ -201,7 +216,7 @@
     if (task==='login') {
       await post('/auth/login',data);
       changes?.postMessage('account');
-      page='notes';
+      page='dashboard';
       return refresh();
     }
     if (task==='register'||task==='recover') {
@@ -231,6 +246,7 @@
     await refresh();
   }
   async function click(task,id) {
+    if(task==='choose') return select(id);
     if (task==='logout') {
       await post('/auth/logout');
       changes?.postMessage('account');
@@ -246,6 +262,7 @@
     if (task==='elevate') {
       await post('/platform/confirm',{token});
       forget();
+      if(state.storefront && state.user.platformRole!=='admin') return location.replace('/admin');
       page='platform';
     } else if (task==='challenge') {
       await post('/platform/challenge');

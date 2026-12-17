@@ -1,3 +1,21 @@
+# Phase 2 design references
+
+Chromium full-page screenshots of synthetic local sessions. Viewport sizes are 1440 × 960 and 390 × 844. Regenerate them with the [storefront browser suite](../PHASE_2_OPERATIONS.md). The mobile admin shows version 3 after the desktop test restored the original release.
+
+| Screen | Desktop | Mobile |
+|---|---|---|
+| Home | [Desktop](phase2/desktop-home.png) | [Mobile](phase2/mobile-home.png) |
+| Products | [Desktop](phase2/desktop-products.png) | [Mobile](phase2/mobile-products.png) |
+| Industries | [Desktop](phase2/desktop-industries.png) | [Mobile](phase2/mobile-industries.png) |
+| Pricing | [Desktop](phase2/desktop-pricing.png) | [Mobile](phase2/mobile-pricing.png) |
+| Tools | [Desktop](phase2/desktop-tools.png) | [Mobile](phase2/mobile-tools.png) |
+| Search | [Desktop](phase2/desktop-search.png) | [Mobile](phase2/mobile-search.png) |
+| Resume Studio | [Desktop](phase2/desktop-resume.png) | [Mobile](phase2/mobile-resume.png) |
+| Personal dashboard | [Desktop](phase2/desktop-dashboard.png) | [Mobile](phase2/mobile-dashboard.png) |
+| Content studio | [Desktop](phase2/desktop-admin.png) | [Mobile](phase2/mobile-admin.png) |
+
+Additional mobile views show the [plan editor](phase2/mobile-plans.png) and [revision history](phase2/mobile-history.png).
+
 # Workspace design references
 
 Synthetic local accounts in Chromium. Regenerate these full-page captures using the [browser test](../PHASE_1_OPERATIONS.md). The existing logo and corporate green and white palette are shared. The invitation screenshot records a test inbox handoff.

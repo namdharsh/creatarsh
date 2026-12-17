@@ -87,11 +87,11 @@ function list({user,tx}) {
   return Session.find({userId:user._id,expiresAt:{$gt:now},idleUntil:{$gt:now}})
     .select('_id createdAt updatedAt expiresAt').sort({createdAt:-1}).session(tx).lean();
 }
-function platform({user}) {
-  ensure(user.platformRole==='admin',403,'PLATFORM_REQUIRED');
+function platform({user},cms=false) {
+  ensure(user.platformRole==='admin'||(cms && ['editor','publisher'].includes(user.platformRole)),403,'PLATFORM_REQUIRED');
 }
-async function challenge({user,session,tx}) {
-  platform({user});
+async function challenge({user,session,tx},cms) {
+  platform({user},cms);
   const raw = random();
   session.challenge=digest(raw);
   session.challengeUntil=new Date(Date.now()+5*minute);
@@ -99,8 +99,8 @@ async function challenge({user,session,tx}) {
   await audit(tx,'PLATFORM_CHALLENGE',user._id,{area:'platform'});
   return {to:user.email,raw};
 }
-async function confirm({user,session,tx},input) {
-  platform({user});
+async function confirm({user,session,tx},input,cms) {
+  platform({user},cms);
   fields(input,['token']);
   ensure(session.challenge===token(input.token) && session.challengeUntil>Date.now(),400,'INVALID_LINK');
   session.elevatedUntil=new Date(Date.now()+5*minute);
