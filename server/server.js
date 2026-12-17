@@ -28,6 +28,16 @@ app.use('/api', (req, res, next) => {
   next();
 });
 const limitAuth = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30 });
+let identityReady = () => true;
+const legacyIdentity = config.identityEnabled ? require('./identity/legacy') : null;
+if (config.identityEnabled) {
+  identityReady = require('./identity/routes').install(app,config,mongoose.connection,CUSTOMER_DIR);
+  // Preserve existing navigation and add an account link only during rollout.
+  const home = require('node:fs').readFileSync(path.join(CUSTOMER_DIR,'index.html'),'utf8')
+    .replace('<button class="menu-toggle"', '<a class="nav-contact" href="/workspace">Workspace</a><button class="menu-toggle"');
+  app.get('/',(req,res)=>res.type('html').send(home));
+  app.post('/api/customer/register', (req,res)=>res.status(410).json({message:'Register through /workspace.'}));
+}
 app.use(express.json({ limit: '8mb', verify: (req, res, buf) => { if (req.originalUrl === '/api/webhooks/razorpay') req.rawBody = Buffer.from(buf); } }));
 app.use(express.urlencoded({ extended: true, limit: '8mb' }));
 
@@ -197,8 +207,14 @@ async function requireManager(req, res, next) {
 }
 async function requireCustomer(req, res, next) {
   try {
-    req.auth = verifyToken(req, 'customer');
-    if (!dbReady) return res.status(503).json({ message: 'Account verification unavailable.' });
+    const mapped = legacyIdentity && req.get('X-Creatarsh-Identity') === 'personal';
+    if (!mapped) req.auth = verifyToken(req, 'customer');
+    if (!dbReady || !identityReady()) return res.status(503).json({ message: 'Account verification unavailable.' });
+    if (mapped) {
+      req.auth = await legacyIdentity.mappedCustomer(req, config);
+      return next();
+    }
+    if (legacyIdentity && await legacyIdentity.retired(req.auth.sub)) throw new Error('ACCOUNT_MOVED');
     const c = await Customer.findById(req.auth.sub).where({ active: true }).select('_id active').lean();
     if (!c || c.active === false) throw new Error('CUSTOMER_DISABLED');
   } catch {
@@ -246,7 +262,7 @@ async function seed() {
 mongoose.connection.once('connected', () => { seed().then(async () => { await ServicePackage.updateMany({ bookingAmount: { $exists: false } }, { $set: { bookingAmount: 499 } }); }).catch(err => console.error('Seed/migration failed.')); });
 
 // ---------- Public API ----------
-healthRoutes(app, { isDatabaseReady: () => dbReady });
+healthRoutes(app, { isDatabaseReady: () => dbReady && identityReady() });
 app.get('/api/health', (req, res) => res.json({ ok: true, database: dbReady, service: 'creatarsh-api' }));
 app.get('/api/public/tools', async (req, res) => {
   if (!dbReady) return res.status(503).json({ message: 'Digital tools are temporarily unavailable because the database is not connected.' });
@@ -332,7 +348,11 @@ app.post('/api/public/leads', async (req, res) => {
   if (!dbReady) return res.status(503).json({ message: 'Project enquiry is temporarily unavailable. Please try again shortly.' });
   try {
     const b = req.body || {}; if (!b.name || !b.email || !b.requirements) return res.status(400).json({ message: 'Name, email and project requirements are required.' });
-    let customer = null; try { const p = verifyToken(req, 'customer'); customer = p.sub; } catch (_) {}
+    let customer = null;
+    try {
+      const p = verifyToken(req, 'customer');
+      if (!legacyIdentity || (identityReady() && !await legacyIdentity.retired(p.sub))) customer = p.sub;
+    } catch (_) {}
     const lead = await Lead.create({ enquiryId: id('CR'), name: String(b.name).trim(), company: b.company, email: String(b.email).trim().toLowerCase(), whatsapp: b.whatsapp, projectType: b.projectType, budget: b.budget, deadline: b.deadline, referenceUrl: b.referenceUrl, requirements: b.requirements, customer });
     res.status(201).json({ message: 'Project brief received.', enquiryId: lead.enquiryId });
   } catch (e) { res.status(400).json({ message: 'Could not create enquiry.' }); }
@@ -370,7 +390,7 @@ app.post('/api/customer/register', limitAuth, async (req, res) => {
 app.post('/api/customer/login', limitAuth, async (req, res) => {
   if (!dbReady) return res.status(503).json({ message: 'Customer login is temporarily unavailable. Please try again shortly.' });
   const email = String(req.body.email || '').trim().toLowerCase(), password = String(req.body.password || '');
-  try { const c = await Customer.findOne({ email, active: true }); if (!c || !(await bcrypt.compare(password, c.passwordHash))) return res.status(401).json({ message: 'Invalid email or password.' }); c.lastLoginAt = new Date(); await c.save(); const authToken=signCustomer(c); res.json({ token: authToken, accessToken: authToken, customer: { id: c._id, name: c.name, email: c.email, phone: c.phone, company: c.company }, user: { id: c._id, name: c.name, email: c.email, phone: c.phone, company: c.company } }); } catch (e) { res.status(500).json({ message: 'Customer login failed.' }); }
+  try { const c = await Customer.findOne({ email, active: true }); if (!c || (legacyIdentity && (!identityReady() || await legacyIdentity.retired(c._id))) || !(await bcrypt.compare(password, c.passwordHash))) return res.status(401).json({ message: 'Invalid email or password.' }); c.lastLoginAt = new Date(); await c.save(); const authToken=signCustomer(c); res.json({ token: authToken, accessToken: authToken, customer: { id: c._id, name: c.name, email: c.email, phone: c.phone, company: c.company }, user: { id: c._id, name: c.name, email: c.email, phone: c.phone, company: c.company } }); } catch (e) { res.status(500).json({ message: 'Customer login failed.' }); }
 });
 app.get('/api/customer/me', requireCustomer, async (req, res) => { const c = await Customer.findById(req.auth.sub).select('-passwordHash'); if (!c) return res.status(404).json({ message: 'Customer not found.' }); res.json({ customer: c }); });
 app.put('/api/customer/me', requireCustomer, async (req, res) => { const c = await Customer.findByIdAndUpdate(req.auth.sub, { $set: { name: req.body.name, phone: req.body.phone, company: req.body.company } }, { new: true }).select('-passwordHash'); res.json({ customer: c }); });

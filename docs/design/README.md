@@ -1,3 +1,14 @@
+# Workspace design references
+
+Synthetic local accounts in Chromium. Regenerate these full-page captures using the [browser test](../PHASE_1_OPERATIONS.md). The existing logo and corporate green and white palette are shared. The invitation screenshot records a test inbox handoff.
+
+| Screen | 1440 × 960 viewport | 390 × 844 viewport |
+|---|---|---|
+| Sign in | [Desktop](phase1/desktop-login.png) | [Mobile](phase1/mobile-login.png) |
+| Personal notes | [Desktop](phase1/desktop-personal.png) | [Mobile](phase1/mobile-personal.png) |
+| Business workspace | [Desktop](phase1/desktop-business.png) | [Mobile](phase1/mobile-business.png) |
+| Team and pending invitation | [Desktop](phase1/desktop-team.png) | [Mobile](phase1/mobile-team.png) |
+
 # Current corporate main
 
 | Screen | Desktop | Mobile |

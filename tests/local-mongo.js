@@ -13,13 +13,22 @@ const { setTimeout: sleep } = require('node:timers/promises');
 const secret = () => randomBytes(32).toString('hex');
 const mongoose = createRequire(require.resolve('../server/server'))('mongoose');
 
+const phase1 = process.argv.includes('--phase1');
+async function availablePort() {
+  const server=net.createServer().listen(0,'127.0.0.1');
+  await once(server,'listening');
+  const port=server.address().port;
+  await new Promise(resolve=>server.close(resolve));
+  return port;
+}
+
 async function run() {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'creatarsh-test-'));
   const probe = net.createServer().listen(0, '127.0.0.1');
   await once(probe,'listening');
   const port = probe.address().port;
   await new Promise(resolve => probe.close(resolve));
-  const db = spawn('mongod', ['--bind_ip','127.0.0.1','--dbpath',directory,'--port',String(port),
+  const db = spawn('mongod', [...(phase1?['--replSet','localtest']:[]),'--bind_ip','127.0.0.1','--dbpath',directory,'--port',String(port),
     '--setParameter','diagnosticDataCollectionEnabled=false'], {stdio:['ignore','pipe','ignore']});
   let server;
   try {
@@ -35,15 +44,41 @@ async function run() {
       });
       timeout.unref();
     });
-    for (const key of Object.keys(process.env)) if (/^(MONGODB_|MANAGER_|CUSTOMER_|CORS_|RAZORPAY_|PORT$)/.test(key)) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (/^(IDENTITY_|SMTP_|MONGODB_|MANAGER_|CUSTOMER_|CORS_|RAZORPAY_|PORT$)/.test(key)) delete process.env[key];
+    process.env.IDENTITY_ENABLED='0';
     const password = secret();
     Object.assign(process.env, {
       NODE_ENV:'test', MONGODB_URI:'mongodb://127.0.0.1:'+port+'/creatarsh_phase0',
       MANAGER_JWT_SECRET:secret(), CUSTOMER_JWT_SECRET:secret(),
       MANAGER_INITIAL_USERNAME:'demo-manager', MANAGER_INITIAL_PASSWORD:password
     });
+    const messages=[];
+    let httpPort=0;
+    if (phase1) {
+      const client=new mongoose.mongo.MongoClient(process.env.MONGODB_URI+'?directConnection=true');
+      try {
+        const admin=client.db('admin');
+        await admin.command({replSetInitiate:{_id:'localtest',members:[{_id:0,host:'127.0.0.1:'+port}]}});
+        for (let i=0;i<100;i++) {
+          if ((await admin.command({hello:1})).isWritablePrimary) break;
+          await sleep(100);
+        }
+      } finally {await client.close();}
+      httpPort=await availablePort();
+      Object.assign(process.env,{PORT:String(httpPort),IDENTITY_ENABLED:'1',
+        IDENTITY_ORIGIN:'http://127.0.0.1:'+httpPort, SMTP_HOST:'127.0.0.1',SMTP_FROM:'accounts@creatarsh.in'});
+      // Test transport only. Exercise the real mail adapter and capture links in memory.
+      createRequire(require.resolve('../server/server'))('nodemailer').createTransport=()=>({
+        sendMail:async message=>{
+          if (message.to==='offline@example.invalid') throw Error();
+          const link=message.text.match(/#(verify|recover|join|elevate)=([\w-]{43})/);
+          if (link) messages.push({email:message.to,type:link[1],token:link[2]});
+          return {accepted:[message.to]};
+        }
+      });
+    }
     const app = require('../server/server');
-    server = app.listen(0,'127.0.0.1');
+    server = app.listen(httpPort,'127.0.0.1');
     await once(server,'listening');
     const base = 'http://127.0.0.1:'+server.address().port;
     async function check(url, expected, body, token) {
@@ -57,6 +92,16 @@ async function run() {
     await mongoose.connection.asPromise();
     const { Manager, Customer, Service, ServicePackage } = mongoose.models;
     for (let i=0; i<100 && !(await Manager.exists({}) && await Service.exists({isDigitalTool:true}) && await ServicePackage.exists({})); i++) await sleep(100);
+    if (phase1) {
+      for(let i=0;i<100;i++) {
+        if ((await fetch(base+'/ready')).ok) break;
+        await sleep(100);
+      }
+      await check('/ready',200);
+      const suite=process.argv.includes('--browser')?'./workspace-browser':'./identity-integration';
+      await require(suite).run(base,messages,mongoose);
+      return;
+    }
     await check('/ready',200);
     await check('/api/public/content',200);
     assert.ok((await check('/api/public/tools',200)).count > 0);
@@ -89,6 +134,7 @@ async function run() {
   }
 }
 run().catch(error => {
+  if (phase1) console.error(String(error.stack).split('\n').filter(l=>l.includes(' at ') && l.includes('/tests/')).slice(0,4));
   console.error('Local integration failed. Check mongod on PATH and the last reported step.', error.code || error.name);
   process.exitCode = 1;
 });

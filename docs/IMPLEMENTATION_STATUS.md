@@ -1,42 +1,41 @@
-# CREATARSH · Phase 0 implementation status
+# CREATARSH · Phase 1 release
 
-**Local setup is reproducible. Phase 0 evidence is available. Full acceptance and production release remain blocked.** Only the founder's Phase 0 checklist was implemented. The named master plan was missing, so alignment with that file is unverified. No Phase 1 work, deployment, history rewrite or external data migration took place.
+**The Phase 1 functional gate passed locally. Production activation remains blocked.** The release is opt-in with IDENTITY_ENABLED=0 by default. The existing corporate site, manager CMS and default legacy auth paths continue to run. No production credentials, customer migration, email delivery to external recipients or manual deployment were used. Pushing to main can trigger hosting automation independently of the application flag.
 
-The current local main integrates the uploaded work on top of GitHub main d744830. All nine newer commits are preserved. The corporate homepage remains at /, Website Control Centre stays in /manager/ and original public redirects remain in place. Legacy customer pages require explicit local LEGACY_PREVIEW=1 and are disabled in production. Earlier ZIP evidence refers to the 0d2df6f baseline only. No new release archive was generated for main. No live Render or MongoDB changes were made.
+## Phase 0 review
 
-Before deployment check the actual Render variables privately against the new startup rules. Production needs the canonical CORS origin, distinct strong JWT secrets, a complete or absent manager bootstrap pair and disabled Razorpay keys. Existing variables have not been inspected. No database migration is required. For code rollback use the previous d744830 source and reviewed configuration.
+Reviewed the actual GitHub main baseline `355fbfe` before implementing this phase. The [prior status](PHASE_0_STATUS.md), runtime pins, setup, design evidence, registry, local startup, tests and migration risks were available. Local setup and disposable MongoDB startup were reproducible. The default application had 133 explicit route pairs, 98 API pairs, 24 models and zero v1 pairs. The named docs/CREATARSH_MASTER_PLAN.md was absent. Scope follows the founder’s direct Phase 1 brief. Missing historical APIs, inherited failures and database-driver advisories remain documented release risks. Local development used isolated data and retained the default running configuration.
 
-## Gate checklist
+## Acceptance
 
-| Gate | Result | Evidence |
+| Check | Result | Evidence |
 |---|---|---|
-| Source baseline and discrepancies | PASS | [Directory and feature inventory](PLATFORM_BASELINE.md), clean main at 0d2df6f |
-| Master plan comparison | NOT RUN | docs/CREATARSH_MASTER_PLAN.md absent from the archive and reachable history |
-| Locked local runtime and setup | PASS | Node 24.22.3, npm 11.19.1, Flutter 3.50.3, five dependency locks and [local instructions](LOCAL_SETUP.md) |
-| Actual route and model map | PASS | [Registry](ROUTES_AND_MODELS.md), 133 explicit pairs, 96 → 98 API pairs, zero /api/v1 mounts, 24 models |
-| UI comparison | PASS | [Client matrix](CLIENT_API_MATRIX.md), 170 rows checked, 77 unmatched rows corresponding to 52 distinct missing method/path pairs |
-| UI/server contract completeness | FAIL | Includes customer order and ticket lists, recovery, directory, business, admin and alternate catalogue APIs |
-| Baseline and regression evidence | PASS | [Commands, outputs and per-test results](TEST_BASELINE.md) |
-| Full inherited suite and CI | FAIL | 34/72 passed initially, 37/72 on corporate main, 35 unresolved failures |
-| Foundation, local integration and sign-in | PASS | 12/12 new Node tests, all 84 guarded entries reject anonymous requests. Disposable Mongo, disabled accounts and browser sign-ins checked |
-| Mobile tests | PASS | 7/7 Flutter tests across all three clients |
-| Strict Flutter analysis | FAIL | 13 informational findings, zero warnings or errors |
-| Design baseline | PASS | [40 upload PNGs plus 6 corporate PNGs](design/README.md), 10 pages in each viewport. Business dashboard is a failed API state |
-| Architecture and rollback | PASS | [Decisions and migration strategy](DECISIONS.md). No schema changes |
-| Reviewed release contents | PASS | Staged file review and value-free scans exclude known secrets, Git, private uploads, dependencies and caches |
-| Dependency audit | FAIL | Two critical package entries in the MongoDB driver chain. Major upgrade requires review |
-| Provider payments, build distribution, production readiness | NOT RUN | No release authorization, external credentials or complete mobile scaffolds |
+| Account registration, email verification, login and logout | PASS | Browser and HTTP flow, unverified account denial, mail failure, replay and expired proof |
+| Recovery, CSRF and session management | PASS | Bad origin and token, reset replay, expired proof, old password, idle and absolute timeout, remote and all-session invalidation |
+| Own two businesses and join a third | PASS | Creation, recipient-only preview, acceptance, selection and listing with three memberships |
+| Staff and last-owner protection | PASS | Editor and viewer limits, revoked reads, writes and exports, stale grant ID, cancelled or expired invitations, concurrent removal returns one 204 and one 409 |
+| Tenant isolation | PASS | Changed URL, forged tenant field, other-tenant note, nested comment, invitation, member ID and single-record export denied |
+| Personal privacy | PASS | Foreign read, edit and export denied, personal path unavailable while a business is selected |
+| Platform separation and auditing | PASS | Business owner denied platform access, admin requires session-bound email step-up, no implicit tenant access, audited offline privilege changes invalidate sessions |
+| Test migration and compatibility | PASS | Private synthetic mapping, standalone dry-run and apply, repeat, conflict, explicit enrollment and legacy token retirement |
+| Workspace integration and design | PASS | 39 registered v1 pairs, 8 additional models, 34 reviewed UI calls, two Chromium viewport runs, local SMTP check and 8 PNGs |
+| Default website and smoke tests | PASS | 67 JS files parsed, examples validate, two tool checks, 12 foundation tests, 3 new unit tests and default MongoDB suite passed |
+| Release hygiene | PASS | Staged whitespace check and a value-free scan of 294 tracked files found no known source-secret matches, credential-pattern hits or excluded private paths |
+| Full inherited suite | FAIL | 37/72 passed, identical 35 failures before and after. The default CI verify command exits 1 |
+| Production dependency audit | FAIL | Two critical entries in the existing MongoDB driver and Mongoose dependency chain |
+| Master-plan comparison, current Flutter analysis, real mappings, production SMTP and Render verification | NOT RUN | Absent plan, unchanged Flutter clients and no access to production data or changes to hosting configuration in this phase |
 
-## What changed
+## Release contents
 
-- Root and server package manifests, runtime pins, npm and Flutter lockfiles, CI, Render descriptor, .gitignore, root and server environment examples, README and local setup.
-- server/server.js, config/env.js, config/startup.js, middleware/health.js and middleware/security.js. Startup validation, loopback development, health aliases, active-account verification, shorter JWT defaults, credential throttling, origin policy, no-store headers, safer error logging and tool assets.
-- Customer auth pages, js/site.js, discovery client, business dashboard asset links, service worker and manager/js/manager.js. Removed alternate credential hosts and the undefined cookieConsent call. This does not implement a consent management system. No styles or logos changed.
-- Three Flutter screens received syntax and type corrections. No additional workflow or backend capability was added.
-- scripts, tests and docs contain the release builder, inventory generator, test summary, checks, decisions and screenshots. Use git ls-files for the current file list.
+- `server/identity/` contains routes, validation, email delivery, accounts, sessions, authorization context, workspace services, scoped notes, Mongoose models, compatibility checks, migration and platform role tooling. `server/server.js` and `server/config/env.js` handle conditional activation, compatibility and readiness.
+- `customer/workspace.html`, `customer/css/workspace.css` and `customer/js/workspace.js` implement the responsive workspace using existing brand assets. [Screenshots](design/README.md) use synthetic accounts.
+- Root and server manifests, locks and example environments, .gitignore, README, `scripts/inventory.js`, tests and documentation were updated. Nodemailer is the sole added runtime dependency. Private mapping and role files are ignored by naming convention and should stay outside the project.
+- [Run locally and migrate](PHASE_1_OPERATIONS.md) · [API contracts](IDENTITY_API.md) · [Registered routes and schemas](ROUTES_AND_MODELS.md) · [UI comparison](CLIENT_API_MATRIX.md) · [Decisions](DECISIONS.md) · [Exact test output](PHASE_1_TESTS.md) · [Rotation guidance](RELEASE_SAFETY.md)
 
-## Setup and decision required
+## Release risks and stop point
 
-Run `npm ci --ignore-scripts` and `npm start` from the root. Use `npm run test:phase0`, `npm run test:mongo` with mongod installed, and `npm run verify` for the full suite. No data migration should be run. For rollback stop the local server and use the d744830 source with freshly reviewed credentials. See the linked runbooks for staging and recovery.
+Coordinate a reviewed private mapping before opening registrations. Confirm actual legacy client behavior, ingress proxy configuration, backup restore, replica set support, SMTP TLS delivery and sender authorization. Resolve the inherited test failures and review a compatible MongoDB security upgrade. The legacy CMS remains under its own manager authentication. Email step-up depends on mailbox security. In-memory limits are designed for the current single process. The paid offering and legacy Flutter contracts remain outside this phase.
 
-The next recommendation is founder review of the missing plan, the critical dependency remediation and the scope of broken legacy contracts before authorizing the next phase. Hold production and all live payments. Phase 1 has not started.
+Rollback prior to enrollment uses the disabled feature flag or the baseline source. After enrollment, isolate affected accounts and follow the [credential-safe rollback](PHASE_1_OPERATIONS.md#rollout-and-rollback) before reintroducing legacy login. Preserve the new audit and workspace records.
+
+Stop at Phase 1. Recommended next step is a founder-reviewed staging and security gate before any production activation or Phase 2 work.

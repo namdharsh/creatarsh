@@ -36,3 +36,5 @@ build/
 local.properties
 android/.gradle/
 **/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+identity-map*.json
+platform-role*.json

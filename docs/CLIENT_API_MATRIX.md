@@ -4,6 +4,49 @@
 
 Browser calls were reviewed manually, expanding modes and CMS keys. Dart request literals come from the service files plus the admin screen. Query strings are omitted, placeholders are normalized and repeated calls in a file are collapsed. Includes dormant clients and the opt-in preview. corporate.js is the current public client. Refresh the reviewed list in scripts/inventory.js when the UI changes. MATCH describes registration only. MISSING falls through to JSON 404.
 
+## Phase 1 workspace
+
+34 additional workspace calls match with IDENTITY_ENABLED=1. This list is separate from the historical matrix below. Legacy preview and workspace mode cannot run together.
+
+| Caller | Method | API path | Result |
+|---|---|---|---|
+| `customer/js/workspace.js` | GET | `/api/v1/session` | MATCH · optional session |
+| `customer/js/workspace.js` | POST | `/api/v1/auth/register` | MATCH · CSRF + throttle |
+| `customer/js/workspace.js` | POST | `/api/v1/auth/verify` | MATCH · CSRF + one-time link |
+| `customer/js/workspace.js` | POST | `/api/v1/auth/recover` | MATCH · CSRF + throttle |
+| `customer/js/workspace.js` | POST | `/api/v1/auth/reset` | MATCH · CSRF + one-time link |
+| `customer/js/workspace.js` | POST | `/api/v1/auth/login` | MATCH · CSRF + credentials |
+| `customer/js/workspace.js` | POST | `/api/v1/auth/logout` | MATCH · session |
+| `customer/js/workspace.js` | GET | `/api/v1/sessions` | MATCH · session |
+| `customer/js/workspace.js` | DELETE | `/api/v1/sessions/:id` | MATCH · session |
+| `customer/js/workspace.js` | POST | `/api/v1/businesses` | MATCH · session |
+| `customer/js/workspace.js` | POST | `/api/v1/workspaces/switch` | MATCH · session + membership |
+| `customer/js/workspace.js` | POST | `/api/v1/invitations/preview` | MATCH · session + recipient |
+| `customer/js/workspace.js` | POST | `/api/v1/invitations/accept` | MATCH · session + recipient |
+| `customer/js/workspace.js` | POST | `/api/v1/platform/challenge` | MATCH · platform admin |
+| `customer/js/workspace.js` | POST | `/api/v1/platform/confirm` | MATCH · platform admin + email |
+| `customer/js/workspace.js` | GET | `/api/v1/platform/audit` | MATCH · platform admin + step-up |
+| `customer/js/workspace.js` | GET | `/api/v1/businesses/:businessId/members` | MATCH · member · team |
+| `customer/js/workspace.js` | POST | `/api/v1/businesses/:businessId/invitations` | MATCH · member · team |
+| `customer/js/workspace.js` | DELETE | `/api/v1/businesses/:businessId/invitations/:id` | MATCH · member · team |
+| `customer/js/workspace.js` | PATCH | `/api/v1/businesses/:businessId/members/:id` | MATCH · member · team |
+| `customer/js/workspace.js` | DELETE | `/api/v1/businesses/:businessId/members/:id` | MATCH · member · team |
+| `customer/js/workspace.js` | GET | `/api/v1/businesses/:businessId/audit` | MATCH · member · audit |
+| `customer/js/workspace.js` | GET | `/api/v1/personal/notes` | MATCH · personal owner |
+| `customer/js/workspace.js` | POST | `/api/v1/personal/notes` | MATCH · personal owner |
+| `customer/js/workspace.js` | PATCH | `/api/v1/personal/notes/:id` | MATCH · personal owner |
+| `customer/js/workspace.js` | DELETE | `/api/v1/personal/notes/:id` | MATCH · personal owner |
+| `customer/js/workspace.js` | POST | `/api/v1/personal/notes/:id/comments` | MATCH · personal owner |
+| `customer/js/workspace.js` | GET | `/api/v1/personal/export` | MATCH · personal owner |
+| `customer/js/workspace.js` | GET | `/api/v1/businesses/:businessId/notes` | MATCH · member · read |
+| `customer/js/workspace.js` | POST | `/api/v1/businesses/:businessId/notes` | MATCH · member · write |
+| `customer/js/workspace.js` | PATCH | `/api/v1/businesses/:businessId/notes/:id` | MATCH · member · write |
+| `customer/js/workspace.js` | DELETE | `/api/v1/businesses/:businessId/notes/:id` | MATCH · member · write |
+| `customer/js/workspace.js` | POST | `/api/v1/businesses/:businessId/notes/:id/comments` | MATCH · member · write |
+| `customer/js/workspace.js` | GET | `/api/v1/businesses/:businessId/export` | MATCH · member · export |
+
+## Corporate and legacy clients
+
 | Caller | Method | API path | Result |
 |---|---|---|---|
 | `customer/js/site.js` | GET | `/api/customer/orders` | **MISSING** |

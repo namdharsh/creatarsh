@@ -44,13 +44,30 @@ function loadConfig(env = process.env) {
     if (corsOrigins.length !== 1 || corsOrigins[0] !== 'https://creatarsh.in') errors.push('Production requires only the canonical CORS origin.');
     if (!env.MONGODB_URI) errors.push('MONGODB_URI must be configured in production.');
   }
+  if (!['0','1'].includes(env.IDENTITY_ENABLED ?? '0')) errors.push('IDENTITY_ENABLED must be 0 or 1.');
+  const identityEnabled = env.IDENTITY_ENABLED === '1';
+  const identityOrigin = env.IDENTITY_ORIGIN || 'http://127.0.0.1:' + port;
+  if (identityEnabled) {
+    if (!env.MONGODB_URI) errors.push('Identity requires a MongoDB replica set.');
+    const local = ['http://127.0.0.1:' + port, 'http://localhost:' + port];
+    if (!corsOrigins.includes(identityOrigin) || !(nodeEnv === 'production'
+      ? identityOrigin === 'https://creatarsh.in' : local.includes(identityOrigin))) {
+      errors.push('IDENTITY_ORIGIN must be an exact allowed application origin.');
+    }
+    if (!/^[a-zA-Z0-9._+-]+@creatarsh\.in$/.test(env.SMTP_FROM || '')) errors.push('Invalid SMTP_FROM.');
+    if (nodeEnv === 'production' || env.SMTP_HOST !== '127.0.0.1') {
+      if (!/^[a-z0-9.-]+$/i.test(env.SMTP_HOST || '') || !env.SMTP_USER || !env.SMTP_PASSWORD) {
+        errors.push('Identity requires authenticated TLS SMTP.');
+      }
+    }
+  }
   if (errors.length) {
     const error = new Error(`Invalid environment configuration: ${errors.join(' ')}`);
     error.name = 'ConfigurationError';
     error.statusCode = 500;
     throw error;
   }
-  return Object.freeze({ legacyPreview: nodeEnv !== 'production' && env.LEGACY_PREVIEW === '1', nodeEnv, isProduction: nodeEnv === 'production', port, corsOrigins, mongoUri: env.MONGODB_URI || '' });
+  return Object.freeze({ identityEnabled, identityOrigin, legacyPreview: !identityEnabled && nodeEnv !== 'production' && env.LEGACY_PREVIEW === '1', nodeEnv, isProduction: nodeEnv === 'production', port, corsOrigins, mongoUri: env.MONGODB_URI || '' });
 }
 
 module.exports = { loadConfig, parseCsv };
