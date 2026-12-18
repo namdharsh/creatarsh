@@ -13,8 +13,9 @@ const { setTimeout: sleep } = require('node:timers/promises');
 const secret = () => randomBytes(32).toString('hex');
 const mongoose = createRequire(require.resolve('../server/server'))('mongoose');
 
+const phase3=process.argv.includes('--phase3');
 const phase2=process.argv.includes('--phase2');
-const phase1 = phase2 || process.argv.includes('--phase1');
+const phase1 = phase3 || phase2 || process.argv.includes('--phase1');
 async function availablePort() {
   const server=net.createServer().listen(0,'127.0.0.1');
   await once(server,'listening');
@@ -45,7 +46,7 @@ async function run() {
       });
       timeout.unref();
     });
-    for (const key of Object.keys(process.env)) if (/^(STOREFRONT_|IDENTITY_|SMTP_|MONGODB_|MANAGER_|CUSTOMER_|CORS_|RAZORPAY_|PORT$)/.test(key)) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (/^(ANNUAL_|STOREFRONT_|IDENTITY_|SMTP_|MONGODB_|MANAGER_|CUSTOMER_|CORS_|RAZORPAY_|PORT$)/.test(key)) delete process.env[key];
     process.env.IDENTITY_ENABLED='0';
     const password = secret();
     Object.assign(process.env, {
@@ -68,6 +69,8 @@ async function run() {
       httpPort=await availablePort();
       Object.assign(process.env,{PORT:String(httpPort),IDENTITY_ENABLED:'1',STOREFRONT_ENABLED:phase2?'1':'0',
         IDENTITY_ORIGIN:'http://127.0.0.1:'+httpPort, SMTP_HOST:'127.0.0.1',SMTP_FROM:'accounts@creatarsh.in'});
+      if(phase3) Object.assign(process.env,{ANNUAL_ENABLED:'1',ANNUAL_KEY_ID:'rzp_test_'+secret(),
+        ANNUAL_KEY_SECRET:secret(),ANNUAL_WEBHOOK_SECRET:secret()});
       if (phase2) {
         const output=require('node:child_process').execFileSync(process.execPath,
           [require.resolve('../server/storefront/preflight')],{env:process.env,encoding:'utf8',timeout:18000});
@@ -111,7 +114,7 @@ async function run() {
       }
       await check('/ready',200);
       const browser=process.argv.includes('--browser');
-      const suite=phase2?(browser?'./storefront-browser':'./storefront-integration'):(browser?'./workspace-browser':'./identity-integration');
+      const suite=phase3?(browser?'./annual-browser':'./annual-integration'):phase2?(browser?'./storefront-browser':'./storefront-integration'):(browser?'./workspace-browser':'./identity-integration');
       await require(suite).run(base,messages,mongoose);
       return;
     }

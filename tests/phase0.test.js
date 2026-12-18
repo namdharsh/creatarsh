@@ -8,7 +8,7 @@ const { loadConfig } = require('../server/config/env');
 
 // Isolate tests from both .env and inherited service settings.
 for (const name of Object.keys(process.env)) {
-  if (/^(?:STOREFRONT_|IDENTITY_|SMTP_|MONGODB_|MANAGER_|CUSTOMER_|RAZORPAY_|CORS_|JWT_|PORT$)/.test(name)) delete process.env[name];
+  if (/^(?:ANNUAL_|STOREFRONT_|IDENTITY_|SMTP_|MONGODB_|MANAGER_|CUSTOMER_|RAZORPAY_|CORS_|JWT_|PORT$)/.test(name)) delete process.env[name];
 }
 process.env.NODE_ENV = 'test';
 process.env.LEGACY_PREVIEW = '1';

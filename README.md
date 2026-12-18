@@ -1,6 +1,10 @@
-# CREATARSH · Phase 2
+# CREATARSH · Phase 3
 
 The current website serves the corporate overview at / and the [Website Control Centre](docs/WEBSITE_CMS_MANAGER.md) at /manager/. Production release is blocked. Start with [implementation status](docs/IMPLEMENTATION_STATUS.md). Older phase reports, deployment notes and Flutter READMEs reflect other revisions and are historical references.
+
+## Annual business plans
+
+[Phase 3 test setup, contracts and rollback](docs/PHASE_3.md) cover owner requests, versioned agreements, verified test checkout, launch and project entitlements. ANNUAL_ENABLED defaults to 0 and is prohibited in production. Run `npm run test:annual` and `npm run test:annual:browser` on a machine with mongod and Chromium. No gateway account is required for these tests.
 
 ## Storefront and content studio
 

@@ -39,3 +39,9 @@ For a future migration, use a restored, access-controlled copy first.
 5. To back out, stop writers, switch reads back, undo only tagged additive changes with unchanged preconditions or restore the rehearsal backup. Reconcile subsequent writes before reopening. Never roll back posted finance by deleting history.
 
 For **this code snapshot**, stop the local process, return to a separately retained clean tree of d744830 and restore its reviewed runtime and configuration in isolation. Do not copy the old secret file, downgrade a live service or re-enable cross-host retries. Purge the local test worker and caches. No database rollback is required for the temporary test DB. If the application was independently pointed at another database, inspect startup writes and use backups, never a blanket unset or deletion.
+
+## Phase 3 · Annual contracts in test mode
+
+One active negotiation per business, one quote snapshot per version and one checkout reference per accepted version keep payment ownership unambiguous. The separately configured test gateway is the only source of settlement. Webhooks trigger authenticated reads. A MongoDB transaction serializes changes on the deal, records deliveries, posts documents and writes audit events. Provider calls run outside retriable transactions. Payment permits implementation. Owner approval after admin readiness starts the annual clock. Compute access on every project operation so expiration needs no scheduler. A verified refund places the contract on hold and produces an incremental credit.
+
+Annual leads start with an authenticated owner. Public contact leads stay separate to avoid linking anonymous submissions to business records. Platform staff open requests by explicit business ID with email step-up. No all-tenant feed or payment override. CMS prices remain illustrative. See [test assumptions and operational limits](PHASE_3.md).

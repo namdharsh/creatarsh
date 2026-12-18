@@ -4,7 +4,7 @@ const fs = require('node:fs');
 process.env.NODE_ENV = 'test';
 process.env.LEGACY_PREVIEW = '0';
 for (const key of Object.keys(process.env)) {
-  if (/^(STOREFRONT_|IDENTITY_|SMTP_|MONGODB_|RAZORPAY_|MANAGER_|CUSTOMER_|CORS_|PORT$)/.test(key)) delete process.env[key];
+  if (/^(ANNUAL_|STOREFRONT_|IDENTITY_|SMTP_|MONGODB_|RAZORPAY_|MANAGER_|CUSTOMER_|CORS_|PORT$)/.test(key)) delete process.env[key];
 }
 const app = require('../server/server');
 // Resolve alongside the server even when the compatibility install is present.
@@ -33,6 +33,10 @@ require('../server/identity/routes').install(store,{identityOrigin:'http://127.0
 const siteRoutes=registered(store).filter(r=>!identity.some(i=>i.path===r.path && i.method===r.method));
 const siteModels=mongoose.modelNames().filter(name=>!models.includes(name)&&!identityModels.includes(name)).sort();
 const siteApi=siteRoutes.filter(r=>r.path.startsWith('/api/v1/'));
+const annual=require('express')();
+require('../server/identity/routes').install(annual,{identityOrigin:'http://127.0.0.1:5000',annualEnabled:true},mongoose.connection,'customer');
+const annualRoutes=registered(annual).filter(r=>!identity.some(i=>i.path===r.path && i.method===r.method));
+const annualModels=mongoose.modelNames().filter(n=>n.startsWith('Annual')).sort();
 const siteSummary='With STOREFRONT_ENABLED=1 the [storefront](#phase-2-storefront) adds '+siteApi.length+' v1 pairs and '+siteModels.length+' models. See [CMS contracts](STOREFRONT_API.md).';
 const code = value => '`'+value+'`';
 const summary = 'Default corporate mode has '+routes.length+' explicit method/path pairs, '+api.length+' API pairs, '+guarded.length+' guarded, '+v1.length+' under /api/v1, '+models.length+' models.';
@@ -49,7 +53,12 @@ const out = ['# Express routes and MongoDB models', '', summary, '',
 'All /api requests receive no-store. The terminal /api middleware returns JSON 404, including unmatched versioned requests. Other misses use Express 404. Health aliases were added in Phase 0. The registry shown uses normal corporate mode. Optional local legacy preview adds the customer static tree, resume assets, tools, manifest and customer page handlers before corporate redirects. Existing GET /api/health still reports database state without changing HTTP status.', '',
 '## Registered models', '',
 'Top-level schema paths include automatic timestamps, identifiers and version keys where present. Declared secondary indexes are not proof of indexes built on a server. MongoDB also indexes _id. No tenant key is added in Phase 0.', ''];
-for (const name of [...models,...identityModels,...siteModels]) {
+for (const name of [...models,...identityModels,...siteModels,...annualModels]) {
+  if(name===annualModels[0]) out.push('## Phase 3 annual test mode','',
+    'Requires identity and ANNUAL_ENABLED=1 outside production. See [contracts](PHASE_3.md).','',
+    '| Method | Path | Entry check |','|---|---|---|',
+    ...annualRoutes.map(r=>'| '+r.method+' | '+code(r.path)+' | '+(r.path.includes('/webhooks/')?'raw HMAC and gateway verification':r.gate)+' |'),'',
+    '### Annual models','');
   if (name===siteModels[0]) out.push('## Phase 2 storefront','',
     'These handlers take precedence over the corporate root, sitemap and matching legacy redirects. /tools/resume/ serves the existing editor and a restricted static file list. CMS operations require an active platform role. Publication controls recheck the revision state and authorization inside a transaction.', '',
     '| Method | Path | Entry check |','|---|---|---|',
@@ -135,11 +144,17 @@ add('customer/js/workspace.js','v1/','GET=storefront');
 add('customer/js/content-admin.js','v1/','GET=session GET=cms GET=cms/revisions/:number POST=cms/revisions POST=cms/revisions/:number/:operation POST=platform/challenge');
 const additional=calls.splice(storeStart).map(c=>({...c,match:[...api,...identityApi,...siteApi].find(r=>r.method===c.method&&normalize(r.path)===normalize(c.path))}));
 if(additional.some(row=>!row.match)) throw Error('Unregistered storefront call');
+add('customer/js/workspace.js','v1/businesses/:businessId/','GET=annual POST=annual/request POST=annual/accept POST=annual/checkout POST=annual/reconcile POST=annual/launch POST=annual/renewal GET=annual/projects POST=annual/projects GET=annual/projects/export');
+add('customer/js/workspace.js','v1/platform/businesses/:businessId/','GET=annual POST=annual/quote POST=annual/reconcile POST=annual/implement POST=annual/ready');
+const annualCalls=calls.splice(storeStart);
+if(annualCalls.some(c=>!annualRoutes.some(r=>r.method===c.method&&normalize(r.path)===normalize(c.path)))) throw Error('Unregistered annual call');
 const results = calls.map(c=>({...c,match:api.find(r=>r.method===c.method && normalize(r.path)===normalize(c.path))}));
 const missing=results.filter(c=>!c.match);
 const stats = results.length+' caller/method/path rows, '+missing.length+' unmatched rows, '+new Set(missing.map(c=>c.method+' '+normalize(c.path))).size+' distinct unmatched method/path pairs.';
 const matrix=['# Client API compatibility','',stats,'',
 'Browser calls were reviewed manually, expanding modes and CMS keys. Dart request literals come from the service files plus the admin screen. Query strings are omitted, placeholders are normalized and repeated calls in a file are collapsed. Includes dormant clients and the opt-in preview. corporate.js is the current public client. Refresh the reviewed list in scripts/inventory.js when the UI changes. MATCH describes registration only. MISSING falls through to JSON 404.', '',
+'## Phase 3 workspace in test mode','',
+...annualCalls.map(c=>'- MATCH '+c.method+' '+code(c.path)),'',
 '## Phase 2 storefront','',
   additional.length+' additional calls match in storefront mode. The public pages are rendered server-side. Phase 1 account calls also remain active.', '',
   '| Caller | Method | API path | Result |','|---|---|---|---|',

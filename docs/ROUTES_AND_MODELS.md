@@ -463,3 +463,58 @@ Indexes — none declared.
 `number`: Number, `base`: Number, `site`: Mixed, `author`: ObjectId, `reviewer`: ObjectId, `reviewGrant`: Number, `operator`: ObjectId, `operatorGrant`: Number, `scheduledFor`: Date, `publishedAt`: Date, `restoredFrom`: Number, `status`: String, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date, `__v`: Number
 
 Indexes — `{"number":1}` unique, `{"status":1,"scheduledFor":1}`.
+
+## Phase 3 annual test mode
+
+Requires identity and ANNUAL_ENABLED=1 outside production. See [contracts](PHASE_3.md).
+
+| Method | Path | Entry check |
+|---|---|---|
+| POST | `/api/v1/webhooks/annual` | raw HMAC and gateway verification |
+| GET | `/api/v1/businesses/:businessId/annual` | selected owner |
+| POST | `/api/v1/businesses/:businessId/annual/request` | selected owner |
+| POST | `/api/v1/businesses/:businessId/annual/accept` | selected owner |
+| POST | `/api/v1/businesses/:businessId/annual/launch` | selected owner |
+| POST | `/api/v1/businesses/:businessId/annual/renewal` | selected owner |
+| POST | `/api/v1/businesses/:businessId/annual/reconcile` | selected owner |
+| POST | `/api/v1/businesses/:businessId/annual/checkout` | selected owner |
+| GET | `/api/v1/platform/businesses/:businessId/annual` | platform admin + step-up |
+| POST | `/api/v1/platform/businesses/:businessId/annual/quote` | platform admin + step-up |
+| POST | `/api/v1/platform/businesses/:businessId/annual/implement` | platform admin + step-up |
+| POST | `/api/v1/platform/businesses/:businessId/annual/ready` | platform admin + step-up |
+| POST | `/api/v1/platform/businesses/:businessId/annual/reconcile` | platform admin + step-up |
+| GET | `/api/v1/businesses/:businessId/annual/projects` | membership + annual read |
+| POST | `/api/v1/businesses/:businessId/annual/projects` | membership + annual write |
+| GET | `/api/v1/businesses/:businessId/annual/projects/export` | membership + annual export |
+
+### Annual models
+
+### AnnualDeal · `annualdeals`
+
+`businessId`: ObjectId, `requester`: ObjectId, `requirements`: String, `plan`: String, `stage`: String, `version`: Number, `quoteId`: ObjectId, `acceptedBy`: ObjectId, `acceptedAt`: Date, `checkoutUntil`: Date, `linkId`: String, `url`: String, `paymentId`: String, `paidAt`: Date, `readyBy`: ObjectId, `launchedBy`: ObjectId, `start`: Date, `end`: Date, `renewal`: Boolean, `refundPaise`: Number, `revision`: Number, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date, `__v`: Number
+
+Indexes — `{"businessId":1}` unique, `{"linkId":1}` unique, `{"paymentId":1}` unique.
+
+### AnnualDelivery · `annualdeliveries`
+
+`businessId`: ObjectId, `hash`: String, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date, `__v`: Number
+
+Indexes — `{"businessId":1,"hash":1}` unique.
+
+### AnnualDocument · `annualdocuments`
+
+`businessId`: ObjectId, `kind`: String, `reference`: String, `quoteId`: ObjectId, `paymentId`: String, `paise`: Number, `currency`: String, `issuedAt`: Date, `scope`: String, `plan`: String, `mode`: String, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date, `__v`: Number
+
+Indexes — `{"businessId":1,"reference":1}` unique.
+
+### AnnualProject · `annualprojects`
+
+`businessId`: ObjectId, `name`: String, `author`: ObjectId, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date, `__v`: Number
+
+Indexes — `{"businessId":1,"_id":1}` unique.
+
+### AnnualQuote · `annualquotes`
+
+`businessId`: ObjectId, `version`: Number, `scope`: String, `terms`: String, `plan`: String, `limit`: Number, `paise`: Number, `validUntil`: Date, `issuer`: ObjectId, `policy`: String, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date, `__v`: Number
+
+Indexes — `{"businessId":1,"version":1}` unique.

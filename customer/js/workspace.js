@@ -23,6 +23,13 @@
   const title=(label,description)=>`<div class="workspace-heading"><div class="kicker">${esc(business?.role||'Personal workspace')}</div>
     <h1>${esc(label)}</h1><p>${esc(description)}</p></div>`;
   const errors={
+    GATEWAY_UNAVAILABLE:'Test gateway unavailable. Retry to recover the same checkout.',
+    GATEWAY_MISMATCH:'Payment details did not match. Contact support.',
+    INVALID_STAGE:'This stage has changed. Reload the request.',
+    QUOTE_EXPIRED:'Ask support for a new quotation.',
+    STALE_QUOTE:'Reload to see the latest quotation.',
+    PLAN_LIMIT:'Project limit reached.',
+    PLATFORM_STEP_UP:'Verify your platform access again.',
     INVALID_CREDENTIALS:'Check your email and password. Complete email verification before signing in.',
     INVALID_LINK:'This link is invalid, expired or for another account. Request a new link.',
     MAIL_UNAVAILABLE:'Email delivery failed. Please try again later.',
@@ -80,7 +87,84 @@
       <div class="actions">${view==='login'?action('register','Create account')+action('recover','Forgot password?'):action('login','Back to sign in')}</div>
       </div></section>`;
   }
-  const nav={dashboard:'Overview',notes:'Notes',create:'New business',team:'Team',audit:'Activity',security:'Sessions',platform:'Platform'};
+  let targetBusiness='';
+  const annualRoot=()=> (page==='pipeline'?'/platform/businesses/'+targetBusiness:scope)+'/annual';
+  async function annualView() {
+    const admin=page==='pipeline';
+    const form=(op,label,fields='')=>`<form data-task="annual-${op}">${fields}<button>${label}</button></form>`;
+    const hidden=(name,value)=>`<input type="hidden" name="${name}" value="${esc(value)}">`;
+    const long= (label,name)=>field(label,name,'text','off',1500);
+    let html=title(admin?'Implementation':'Annual plan','Test workspace · No live charges');
+    if(admin) {
+      html+=form('lookup','Open request','<label>Business ID<input name="target" required pattern="[a-f0-9]{24}"></label>');
+      if(!targetBusiness) return html;
+    }
+    const root=annualRoot();
+    let data;
+    try {data=await api(root);} catch(e) {
+      if(e.message==='PLATFORM_STEP_UP') return html+action('challenge','Verify by email');
+      throw e;
+    }
+    const {deal:d,plans,quotes,policy,documents,access}=data;
+    html+=`<div class="stack"><article><div class="kicker">Proposed terms</div><p>${esc(policy)}</p></article>`;
+    if(!d) return html+(admin?'<p>No request for this business.</p>':form('request','Send requirements',
+      `<label>Annual plan<select name="plan">${Object.entries(plans).map(([p,n])=>`<option value="${esc(p)}">${esc(p)} · ${n} projects</option>`).join('')}</select></label>`+
+      long('What should we build?','requirements')) )+'</div>';
+    html+=`<article><div class="kicker">${esc(d.plan)} · ${esc(d.stage.replaceAll('_',' '))}</div>
+      <h2>Requirements</h2><p>${esc(d.requirements)}</p><p class="small">Business ID for support · <code>${esc(d.businessId)}</code></p></article>`;
+    const q=quotes[0];
+    const quoteCard=v=>`<article><div class="kicker">Quotation ${v.version} · ${v.limit} projects</div>
+      <h2>₹${(v.paise/100).toFixed(2)} / year</h2><p>${esc(v.scope)}</p><p>${esc(v.terms)}</p>
+      <p class="small">Accept by ${date(v.validUntil)}</p></article>`;
+    if(q) html+=quoteCard(q);
+    if(quotes.length>1) html+='<details><summary>Previous quotations</summary>'+quotes.slice(1).map(quoteCard).join('')+'</details>';
+    if(admin) {
+      if(['lead','quoted','expired_checkout'].includes(d.stage)||(d.stage==='accepted'&&Date.parse(q.validUntil)<=Date.now()+1200000))
+        html+=form('quote','Issue quotation',hidden('version',d.version)+long('Agreed scope','scope')+
+          long('Agreement and refund terms','terms')+'<label>Annual amount in paise<input type="number" name="paise" min="100" max="100000000" required></label>');
+      if(d.stage==='verified') html+=form('implement','Start implementation');
+      if(d.stage==='implementing') html+=form('ready','Mark ready for owner approval');
+    } else {
+      if(d.stage==='quoted') html+=Date.parse(q.validUntil)<=Date.now()?'<p>Expired. Ask support for a revised quote.</p>':
+        form('accept','Accept quotation',hidden('quoteId',q._id)+'<label><input type="checkbox" required name="agree">I accept this scope, price and agreement.</label>');
+      if(['accepted','checkout'].includes(d.stage)) {
+        if(d.checkoutUntil&&Date.parse(d.checkoutUntil)<=Date.now()) html+='<p>Checkout expired. Reconcile before requesting a new quote.</p>';
+        else html+=d.url?`<a href="${esc(d.url)}" target="_blank" rel="noreferrer">Open Razorpay test checkout</a>`:
+          form('checkout','Create test checkout',hidden('quoteId',q._id));
+      }
+      if(d.stage==='ready') html+=form('launch','Approve launch and start year',hidden('approve','yes'));
+      if(d.stage==='launched'&&access.write) html+=form('renewal',d.renewal?'Turn renewal off':'Turn renewal on',hidden('enabled',!d.renewal));
+    }
+    if(d.linkId) html+=form('reconcile','Reconcile payment');
+    if(documents.length) html+=`<article><h2>Test documents</h2>${documents.map(v=>`<p>${esc(v.kind)} · ₹${(v.paise/100).toFixed(2)} · ${date(v.issuedAt)}</p>`).join('')}${form('documents','Download documents (JSON)')}</article>`;
+    if(d.start) html+=`<p>${date(d.start)} – ${date(d.end)} · ${esc(access.state)} · Renewal ${d.renewal?'on':'off'}</p>`;
+    if(!admin&&access.read) {
+      const items=await api(root+'/projects');
+      html+=`<article><h2>Projects · ${items.length} / ${access.limit}</h2>${items.map(i=>`<p>${esc(i.name)}</p>`).join('')}${access.write&&items.length<access.limit?form('projects','Add project',field('Project name','name')):''}</article>`;
+    }
+    if(!admin&&access.export) html+=form('download','Export projects (JSON)');
+    return html+'</div>';
+  }
+  async function annualSubmit(op,data) {
+    if(op==='lookup') {targetBusiness=data.target;app.replaceChildren();return refresh();}
+    const root=annualRoot();
+    if(['documents','download'].includes(op)) {
+      const items=op==='documents'?(await api(root)).documents:await api(root+'/projects/export');
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(new Blob([JSON.stringify(items,null,2)],{type:'application/json'}));
+      a.download='annual-'+op+'.json';
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+      return;
+    }
+    if(op==='quote') {data.version=Number(data.version);data.paise=Number(data.paise);}
+    if(op==='accept') data.agree=data.agree==='on';
+    if(op==='launch') data.approve=data.approve==='yes';
+    if(op==='renewal') data.enabled=data.enabled==='true';
+    const result=await post(root+'/'+op,data);
+    return refresh(op==='reconcile'&&!result.verified?'No verified payment found.':'');
+  }
+  const nav={annual:'Annual plan',pipeline:'Implementation',dashboard:'Overview',notes:'Notes',create:'New business',team:'Team',audit:'Activity',security:'Sessions',platform:'Platform'};
   function layout(content,keys) {
     const options=state.businesses.map(b=>`<option value="${b.id}" ${b.id===state.businessId?'selected':''}>${esc(b.name)} · ${b.role}</option>`);
     return `<div class="layout"><aside>
@@ -145,6 +229,8 @@
     const keys=['notes','create'];
     if(state.storefront) keys.unshift('dashboard');
     if (business?.role==='owner') keys.push('team','audit');
+    if(state.annual&&business?.role==='owner') keys.push('annual');
+    if(state.annual&&state.user.platformRole==='admin') keys.push('pipeline');
     keys.push('security');
     if (state.user.platformRole==='admin') keys.push('platform');
     if (!keys.includes(page)) page=keys[0];
@@ -164,6 +250,8 @@
       }
       content=title(prompt,'Signed in as '+state.user.email)+
         `<div class="actions">${action(link,join?'Accept invitation':'Confirm access','')}${action('dismiss','Dismiss')}</div>`;
+    } else if(page==='annual'||page==='pipeline') {
+      content=await annualView();
     } else if (page==='dashboard') {
       const catalog=await api('/storefront');
       const businesses=state.businesses.map(b=>action('choose',esc(b.name)+' · '+esc(b.role),'secondary',b.id)).join('');
@@ -213,6 +301,7 @@
     const task=form.dataset.task;
     const id=form.dataset.id;
     const data=Object.fromEntries(new FormData(form));
+    if(task.startsWith('annual-')) return annualSubmit(task.slice(7),data);
     if (task==='login') {
       await post('/auth/login',data);
       changes?.postMessage('account');
@@ -249,6 +338,7 @@
     if(task==='choose') return select(id);
     if (task==='logout') {
       await post('/auth/logout');
+      targetBusiness='';
       changes?.postMessage('account');
       page='login';
       before='';

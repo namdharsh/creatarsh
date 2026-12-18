@@ -73,13 +73,23 @@ function loadConfig(env = process.env) {
         || u.port || /(^|\.)creatarsh\.in$/.test(u.hostname)) throw Error();
     } catch { errors.push('Configure a single external HTTPS object storage origin.'); }
   }
+  const annualEnabled=env.ANNUAL_ENABLED==='1';
+  const annualKeys=[env.ANNUAL_KEY_ID,env.ANNUAL_KEY_SECRET,env.ANNUAL_WEBHOOK_SECRET];
+  if(!['0','1'].includes(env.ANNUAL_ENABLED??'0') ||
+    (annualEnabled && (!identityEnabled || nodeEnv==='production')) ||
+    ((annualEnabled||annualKeys.some(Boolean)) && (nodeEnv==='production' ||
+      !/^rzp_test_[a-zA-Z0-9]+$/.test(annualKeys[0]) ||
+      annualKeys.slice(1).some(k=>!k || k.trim().length<16) ||
+      new Set(annualKeys).size!==3 || annualKeys.some(k=>paymentKeys.includes(k))))) {
+    errors.push('Annual billing requires identity and independent non-production test credentials.');
+  }
   if (errors.length) {
     const error = new Error(`Invalid environment configuration: ${errors.join(' ')}`);
     error.name = 'ConfigurationError';
     error.statusCode = 500;
     throw error;
   }
-  return Object.freeze({ storefrontEnabled,mediaOrigin,identityEnabled, identityOrigin, legacyPreview: !identityEnabled && nodeEnv !== 'production' && env.LEGACY_PREVIEW === '1', nodeEnv, isProduction: nodeEnv === 'production', port, corsOrigins, mongoUri: env.MONGODB_URI || '' });
+  return Object.freeze({ annualEnabled,storefrontEnabled,mediaOrigin,identityEnabled, identityOrigin, legacyPreview: !identityEnabled && nodeEnv !== 'production' && env.LEGACY_PREVIEW === '1', nodeEnv, isProduction: nodeEnv === 'production', port, corsOrigins, mongoUri: env.MONGODB_URI || '' });
 }
 
 module.exports = { loadConfig, parseCsv };

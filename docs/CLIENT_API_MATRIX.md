@@ -4,6 +4,24 @@
 
 Browser calls were reviewed manually, expanding modes and CMS keys. Dart request literals come from the service files plus the admin screen. Query strings are omitted, placeholders are normalized and repeated calls in a file are collapsed. Includes dormant clients and the opt-in preview. corporate.js is the current public client. Refresh the reviewed list in scripts/inventory.js when the UI changes. MATCH describes registration only. MISSING falls through to JSON 404.
 
+## Phase 3 workspace in test mode
+
+- MATCH GET `/api/v1/businesses/:businessId/annual`
+- MATCH POST `/api/v1/businesses/:businessId/annual/request`
+- MATCH POST `/api/v1/businesses/:businessId/annual/accept`
+- MATCH POST `/api/v1/businesses/:businessId/annual/checkout`
+- MATCH POST `/api/v1/businesses/:businessId/annual/reconcile`
+- MATCH POST `/api/v1/businesses/:businessId/annual/launch`
+- MATCH POST `/api/v1/businesses/:businessId/annual/renewal`
+- MATCH GET `/api/v1/businesses/:businessId/annual/projects`
+- MATCH POST `/api/v1/businesses/:businessId/annual/projects`
+- MATCH GET `/api/v1/businesses/:businessId/annual/projects/export`
+- MATCH GET `/api/v1/platform/businesses/:businessId/annual`
+- MATCH POST `/api/v1/platform/businesses/:businessId/annual/quote`
+- MATCH POST `/api/v1/platform/businesses/:businessId/annual/reconcile`
+- MATCH POST `/api/v1/platform/businesses/:businessId/annual/implement`
+- MATCH POST `/api/v1/platform/businesses/:businessId/annual/ready`
+
 ## Phase 2 storefront
 
 8 additional calls match in storefront mode. The public pages are rendered server-side. Phase 1 account calls also remain active.
