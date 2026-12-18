@@ -518,3 +518,48 @@ Indexes — `{"businessId":1,"_id":1}` unique.
 `businessId`: ObjectId, `version`: Number, `scope`: String, `terms`: String, `plan`: String, `limit`: Number, `paise`: Number, `validUntil`: Date, `issuer`: ObjectId, `policy`: String, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date, `__v`: Number
 
 Indexes — `{"businessId":1,"version":1}` unique.
+
+## Phase 4 business operations
+
+Requires OPERATIONS_ENABLED=1 and a launched annual pilot. See [contracts](PHASE_4.md).
+
+| Method | Path | Entry check |
+|---|---|---|
+| GET | `/api/v1/businesses/:businessId/operations` | annual + member read |
+| GET | `/api/v1/businesses/:businessId/operations/export` | annual + member export |
+| POST | `/api/v1/businesses/:businessId/operations/validate` | annual + member team |
+| POST | `/api/v1/businesses/:businessId/operations/modules` | annual + member team |
+| POST | `/api/v1/businesses/:businessId/operations/import` | annual + member team |
+| POST | `/api/v1/businesses/:businessId/operations/records` | annual + member write |
+| POST | `/api/v1/businesses/:businessId/operations/revise` | annual + member write |
+| POST | `/api/v1/businesses/:businessId/operations/stock` | annual + member write |
+| POST | `/api/v1/businesses/:businessId/operations/invoices` | annual + member write |
+| POST | `/api/v1/businesses/:businessId/operations/payments` | annual + member write |
+| POST | `/api/v1/businesses/:businessId/operations/expenses` | annual + member write |
+| POST | `/api/v1/businesses/:businessId/operations/reverse` | annual + member team |
+
+### Operations models
+
+### OperationsCommand · `operationscommands`
+
+`businessId`: ObjectId, `key`: String, `digest`: String, `actorId`: ObjectId, `operation`: String, `ids`: Array, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date
+
+Indexes — `{"businessId":1,"key":1}` unique.
+
+### OperationsEntry · `operationsentries`
+
+`businessId`: ObjectId, `sequence`: Number, `actorId`: ObjectId, `kind`: String, `reason`: String, `partyId`: ObjectId, `partyName`: String, `itemId`: ObjectId, `quantity`: Number, `invoiceId`: ObjectId, `paise`: Number, `lines`: Array, `method`: String, `reverses`: ObjectId, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date
+
+Indexes — `{"businessId":1,"sequence":1}` unique, `{"businessId":1,"reverses":1}` unique.
+
+### OperationsRecord · `operationsrecords`
+
+`businessId`: ObjectId, `kind`: String, `code`: String, `name`: String, `email`: String, `phone`: String, `note`: String, `paise`: Number, `revision`: Number, `actorId`: ObjectId, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date
+
+Indexes — `{"businessId":1,"code":1}` unique, `{"businessId":1,"kind":1}`.
+
+### OperationsSettings · `operationssettings`
+
+`businessId`: ObjectId, `modules`: Array, `version`: Number, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date
+
+Indexes — `{"businessId":1}` unique.

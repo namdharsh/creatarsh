@@ -13,8 +13,9 @@ async function account(base,messages,name,role) {
       body:JSON.stringify(body)
     });
     const data=response.status===204?{}:await response.json();
-    if(response.status!==expected) console.error(path,expected,response.status,data.error?.code);
-    assert.equal(response.status,expected);
+    const statuses=Array.isArray(expected)?expected:[expected];
+    if(!statuses.includes(response.status)) console.error(path,expected,response.status,data.error?.code);
+    assert.ok(statuses.includes(response.status));
     if(response.headers.get('set-cookie')) cookie=response.headers.get('set-cookie').split(';')[0];
     if(data.csrf) csrf=data.csrf;
     return data;

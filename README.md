@@ -1,6 +1,10 @@
-# CREATARSH · Phase 3
+# CREATARSH · Phase 4
 
 The current website serves the corporate overview at / and the [Website Control Centre](docs/WEBSITE_CMS_MANAGER.md) at /manager/. Production release is blocked. Start with [implementation status](docs/IMPLEMENTATION_STATUS.md). Older phase reports, deployment notes and Flutter READMEs reflect other revisions and are historical references.
+
+## Business operations
+
+The public homepage now includes a labelled interactive business preview. In a development workspace with identity and annual test mode, OPERATIONS_ENABLED=1 enables a pilot for launched businesses. Owners select modules from Business operations → Settings & data. Start with the [Phase 4 setup, API, JSON example and rollback](docs/PHASE_4.md). See [desktop and mobile captures](docs/design/phase4/). No live payments or production pilot.
 
 ## Annual business plans
 
@@ -50,6 +54,10 @@ npm run test:identity:browser  # also needs Playwright and Chromium
 npm run test:storefront:unit
 npm run test:storefront  # ephemeral replica set and test mail
 npm run test:storefront:browser  # requires Playwright and Chromium
+npm run test:annual
+npm run test:annual:browser
+npm run test:operations
+npm run test:operations:browser
 npm run inventory   # rewrites the two generated reference tables
 npm run verify      # includes inherited tests, currently exits 1
 ```

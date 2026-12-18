@@ -1,0 +1,36 @@
+.ops{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ops article{gap:18px}
+.ops .workspace-heading{padding-bottom:0}
+.op-tabs{display:flex;gap:5px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:12px}
+.op-tabs button{padding:10px 13px;color:var(--forest);background:transparent}
+.op-tabs button:hover{background:var(--mint)}
+.op-tabs button[aria-current=page]{background:var(--forest);color:#fff}
+.op-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.op-metrics>div{padding:18px 14px;background:#fff;border:1px solid var(--line);border-radius:16px}
+.op-metrics span{font-size:13px;color:var(--muted)}
+.op-metrics strong{display:block;margin-top:6px;font-size:clamp(18px,1.5vw,24px);letter-spacing:-.04em}
+.op-metrics>div:first-child{background:var(--forest);color:#fff}
+.op-metrics>div:first-child span{color:#cdf2d4}
+.op-cash{background:linear-gradient(110deg,#def5d3,#ecf6eb);padding:20px;border-radius:16px}
+.op-cash progress{width:100%;accent-color:var(--green);height:14px}
+.op-cash p{font-size:13px}
+.op-row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.op-row>div{min-width:0}.op-row>div:last-child{text-align:right}
+.ops article>div+div,.op-invoice>.op-row{border-top:1px solid var(--line);padding-top:13px}
+.op-invoice{display:grid;gap:12px}
+.ops article details{margin-top:6px}
+.op-pair,.op-line{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.op-line{grid-template-columns:minmax(0,1fr) 100px auto;align-items:end}
+.ops label,.ops form{min-width:0}
+.op-check{display:flex;align-items:center;gap:10px;padding:13px;background:var(--paper);border-radius:10px}
+.op-check input{width:18px;height:18px;accent-color:var(--forest)}
+.ops output{font-size:20px;color:var(--forest);font-weight:bold}
+@media(max-width:1020px){.op-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){
+  .op-pair{grid-template-columns:minmax(0,1fr)}
+  .op-line{grid-template-columns:minmax(0,1fr) auto}
+  .op-line>label:first-child{grid-column:1/-1}
+  .op-tabs button{font-size:13px;padding:9px}
+  .op-row{flex-wrap:wrap;gap:6px}
+  .op-metrics>div{padding:13px}
+}

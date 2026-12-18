@@ -62,3 +62,14 @@ Chromium 156.0.8078.79 with Playwright 1.62.0, 1440 × 960 desktop and 390 × 84
 - The business shell originally requested missing resources. Corrected links now show the real API error. There is no successful tenant dashboard to capture. The alternate products API also returns 404.
 - Resume Studio measured a 534 px document width at a 390 px mobile viewport. Manager controls wrap tightly. These remain design backlog items. No visual redesign or changes to colors, logos, fonts or shared stylesheets were made.
 - To repeat, use the disposable setup, keep service workers disabled in a clean profile, use the viewports above, visit the listed paths and wait for network idle. Sign in as the synthetic customer for account/business and the synthetic manager for overview. Do not capture credentials.
+
+## Phase 4
+
+Local Chromium captures with synthetic data and external browser traffic blocked. Run `npm run test:operations:browser` to regenerate.
+
+| View | Desktop 1440 × 960 | Mobile 390 × 844 |
+|---|---|---|
+| Corporate home with identity enabled | [Desktop](phase4/desktop-home.png) | [Mobile](phase4/mobile-home.png) |
+| Business dashboard | [Desktop](phase4/desktop-dashboard.png) | [Mobile](phase4/mobile-dashboard.png) |
+| Invoice and payment | [Desktop](phase4/desktop-sales.png) | [Mobile](phase4/mobile-sales.png) |
+| Reconciliation | [Desktop](phase4/desktop-reports.png) | [Mobile](phase4/mobile-reports.png) |

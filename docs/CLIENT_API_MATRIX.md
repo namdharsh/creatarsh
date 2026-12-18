@@ -4,6 +4,21 @@
 
 Browser calls were reviewed manually, expanding modes and CMS keys. Dart request literals come from the service files plus the admin screen. Query strings are omitted, placeholders are normalized and repeated calls in a file are collapsed. Includes dormant clients and the opt-in preview. corporate.js is the current public client. Refresh the reviewed list in scripts/inventory.js when the UI changes. MATCH describes registration only. MISSING falls through to JSON 404.
 
+## Phase 4 operations pilot
+
+- MATCH GET `/api/v1/businesses/:businessId/operations`
+- MATCH GET `/api/v1/businesses/:businessId/operations/export`
+- MATCH POST `/api/v1/businesses/:businessId/operations/modules`
+- MATCH POST `/api/v1/businesses/:businessId/operations/validate`
+- MATCH POST `/api/v1/businesses/:businessId/operations/import`
+- MATCH POST `/api/v1/businesses/:businessId/operations/records`
+- MATCH POST `/api/v1/businesses/:businessId/operations/revise`
+- MATCH POST `/api/v1/businesses/:businessId/operations/stock`
+- MATCH POST `/api/v1/businesses/:businessId/operations/invoices`
+- MATCH POST `/api/v1/businesses/:businessId/operations/payments`
+- MATCH POST `/api/v1/businesses/:businessId/operations/expenses`
+- MATCH POST `/api/v1/businesses/:businessId/operations/reverse`
+
 ## Phase 3 workspace in test mode
 
 - MATCH GET `/api/v1/businesses/:businessId/annual`

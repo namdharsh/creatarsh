@@ -17,9 +17,12 @@ function install(app, config, connection, directory) {
   const prefix='/api/v1';
   const store=config.storefrontEnabled?require('../storefront/routes'):null;
   const annual=config.annualEnabled?require('../annual/routes'):null;
+  const operations=config.operationsEnabled?require('../operations/routes'):null;
   let ready=false;
   connection.once('connected',()=>{
-    prepare().then(()=>annual && require('../annual/models').prepare()).then(()=>store?.prepare(config,connection)).then(()=>{ready=true;}).catch(()=>console.error('Identity setup failed. Check replica set and unique indexes.'));
+    prepare().then(()=>annual && require('../annual/models').prepare())
+      .then(()=>operations && require('../operations/models').prepare())
+      .then(()=>store?.prepare(config,connection)).then(()=>{ready=true;}).catch(()=>console.error('Identity setup failed. Check replica set and unique indexes.'));
   });
   const enabled=()=>ready && connection.readyState===1;
   app.get(['/workspace','/login','/register','/account','/forgot-password','/reset-password','/verify-email'],(req,res)=>{
@@ -33,6 +36,7 @@ function install(app, config, connection, directory) {
   const mailLimit=addressLimit(5);
   annual?.webhook(app,enabled);
   app.use(prefix,createRateLimiter({max:300}));
+  if(operations) app.use('/api/v1/businesses/:businessId/operations/:batch(validate|import)',express.json({limit:'96kb'}));
   if (store) app.use('/api/v1/cms/revisions',createRateLimiter({max:100}),express.json({limit:'172kb'}));
   app.use(prefix,express.json({limit:'16kb'}),(req,res,next)=>{
     try {
@@ -68,7 +72,7 @@ function install(app, config, connection, directory) {
       const ctx=await authenticate(req,tx,true);
       return ctx ? overview(ctx) : null;
     });
-    if (info) return {...info,annual:Boolean(annual),storefront:Boolean(store),csrf:cookie.csrf(req.sessionKey)};
+    if (info) return {...info,operations:Boolean(operations),annual:Boolean(annual),storefront:Boolean(store),csrf:cookie.csrf(req.sessionKey)};
     return {user:null,csrf:cookie.set(res,random())};
   });
   for (const [action,purpose] of [['register','verify'],['recover','recover']]) {
@@ -130,6 +134,7 @@ function install(app, config, connection, directory) {
   secure('post','/platform/confirm','platform access + email',(ctx,req)=>accounts.confirm(ctx,req.body,Boolean(store)),null,[authLimit]);
   secure('get','/platform/audit','platform admin + step-up',accounts.platformEvents);
   annual?.install(secure);
+  operations?.install(secure);
   if (store) store.install({app,config,cookie,enabled,secure,route,directory});
   return enabled;
 }

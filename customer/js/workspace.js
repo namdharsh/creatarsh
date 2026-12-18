@@ -28,7 +28,24 @@
     INVALID_STAGE:'This stage has changed. Reload the request.',
     QUOTE_EXPIRED:'Ask support for a new quotation.',
     STALE_QUOTE:'Reload to see the latest quotation.',
-    PLAN_LIMIT:'Project limit reached.',
+    PLAN_LIMIT:'Your plan limit has been reached.',
+    NO_ENTITLEMENT:'This plan does not currently permit that action.',
+    MODULE_DISABLED:'This module is disabled. Check Settings & data.',
+    MODULE_DEPENDENCY:'Enable the required modules listed below.',
+    INVALID_AMOUNT:'Enter a positive amount with up to two decimal places or a valid whole quantity.',
+    INVALID_CODE:'Use a unique code with letters, numbers, hyphens or underscores.',
+    DUPLICATE_CODE:'This code already exists.',
+    INVALID_PHONE:'Check the phone number.',
+    INVALID_BATCH:'Use a valid JSON array with 1–25 records, up to 90 KB.',
+    STALE_RECORD:'Reload the workspace to see the latest records and prices.',
+    REQUEST_CONFLICT:'This request has already been used. Check the journal before trying again.',
+    DUPLICATE_LINE:'Use a single line per item and change its quantity.',
+    REFERENCE_NOT_FOUND:'A selected record is unavailable in this workspace.',
+    OVERPAYMENT:'Payment exceeds the outstanding balance.',
+    REVERSE_PAYMENTS_FIRST:'Reverse received payments first.',
+    ALREADY_REVERSED:'This entry has already been reversed.',
+    INSUFFICIENT_STOCK:'Not enough units in stock. Check the Stock tab.',
+    INVALID_EMAIL:'Check the email address.',
     PLATFORM_STEP_UP:'Verify your platform access again.',
     INVALID_CREDENTIALS:'Check your email and password. Complete email verification before signing in.',
     INVALID_LINK:'This link is invalid, expired or for another account. Request a new link.',
@@ -164,7 +181,8 @@
     const result=await post(root+'/'+op,data);
     return refresh(op==='reconcile'&&!result.verified?'No verified payment found.':'');
   }
-  const nav={annual:'Annual plan',pipeline:'Implementation',dashboard:'Overview',notes:'Notes',create:'New business',team:'Team',audit:'Activity',security:'Sessions',platform:'Platform'};
+  const operations=window.createOperations({api,post,esc,date,action,refresh,title,tell});
+  const nav={operations:'Business operations',annual:'Annual plan',pipeline:'Implementation',dashboard:'Overview',notes:'Notes',create:'New business',team:'Team',audit:'Activity',security:'Sessions',platform:'Platform'};
   function layout(content,keys) {
     const options=state.businesses.map(b=>`<option value="${b.id}" ${b.id===state.businessId?'selected':''}>${esc(b.name)} · ${b.role}</option>`);
     return `<div class="layout"><aside>
@@ -229,6 +247,7 @@
     const keys=['notes','create'];
     if(state.storefront) keys.unshift('dashboard');
     if (business?.role==='owner') keys.push('team','audit');
+    if(state.operations&&business) keys.unshift('operations');
     if(state.annual&&business?.role==='owner') keys.push('annual');
     if(state.annual&&state.user.platformRole==='admin') keys.push('pipeline');
     keys.push('security');
@@ -250,6 +269,8 @@
       }
       content=title(prompt,'Signed in as '+state.user.email)+
         `<div class="actions">${action(link,join?'Accept invitation':'Confirm access','')}${action('dismiss','Dismiss')}</div>`;
+    } else if(page==='operations') {
+      content=await operations.view(scope,business);
     } else if(page==='annual'||page==='pipeline') {
       content=await annualView();
     } else if (page==='dashboard') {
@@ -280,6 +301,7 @@
   async function render(message) {
     header.innerHTML=state.user?action('logout','Sign out','secondary'):home;
     app.innerHTML=await view();
+    operations.update();
     app.inert=false;
     app.focus({preventScroll:true});
     tell(message);
@@ -301,6 +323,7 @@
     const task=form.dataset.task;
     const id=form.dataset.id;
     const data=Object.fromEntries(new FormData(form));
+    if(task==='ops') return operations.submit(form);
     if(task.startsWith('annual-')) return annualSubmit(task.slice(7),data);
     if (task==='login') {
       await post('/auth/login',data);
@@ -334,7 +357,8 @@
     before='';
     await refresh();
   }
-  async function click(task,id) {
+  async function click(task,id,button) {
+    if(task.startsWith('ops-')) return operations.click(task,id,button);
     if(task==='choose') return select(id);
     if (task==='logout') {
       await post('/auth/logout');
@@ -402,7 +426,7 @@
   }
   document.addEventListener('click',e=>{
     const button=e.target.closest('[data-action]');
-    if (button) run(()=>click(button.dataset.action,button.dataset.id));
+    if (button) run(()=>click(button.dataset.action,button.dataset.id,button));
   });
   app.addEventListener('submit',e=>{e.preventDefault();run(()=>submit(e.target));});
   app.addEventListener('change',e=>{if (e.target.id==='switch') run(()=>select(e.target.value));});

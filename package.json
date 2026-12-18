@@ -29,7 +29,9 @@
     "test:storefront": "node tests/local-mongo.js --phase2",
     "test:storefront:browser": "node tests/local-mongo.js --phase2 --browser",
     "identity:migrate": "node server/identity/migrate.js",
-    "test:annual:browser": "node tests/local-mongo.js --phase3 --browser"
+    "test:annual:browser": "node tests/local-mongo.js --phase3 --browser",
+    "test:operations": "node tests/local-mongo.js --phase4",
+    "test:operations:browser": "node tests/local-mongo.js --phase4 --browser"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
