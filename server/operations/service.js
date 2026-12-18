@@ -9,8 +9,14 @@ const {posting,snapshot}=require('./ledger');
 const limits={starter:{records:100,postings:500},team:{records:500,postings:2000}};
 const required={stock:'stock',invoices:'sales',payments:'sales',expenses:'expenses'};
 async function authorize(ctx,action) {
-  const {tx,business,member}=ctx;
-  const businessId=business._id;
+  const {business,member}=ctx;
+  const {cap,access}=await plan(ctx.tx,business._id,action);
+  const repo=repository(ctx);
+  const {modules,version}=await repo.settings();
+  return {repo,info:{modules,version,limits:cap,state:access.state,plan:access.plan,dependencies,
+    writable:access.write&&member.role!=='viewer',owner:member.role==='owner'}};
+}
+async function plan(tx,businessId,action) {
   // Serialize writes and exports with refunds. tenant() also fences role changes.
   const deal=action==='read'?await Deal.findOne({businessId}).session(tx):
     await Deal.findOneAndUpdate({businessId},{$inc:{revision:1}},{session:tx});
@@ -18,10 +24,7 @@ async function authorize(ctx,action) {
   const access=entitlement(deal,quote);
   const cap=quote&&Object.hasOwn(limits,quote.plan)?limits[quote.plan]:null;
   ensure(cap && access[action],403,'NO_ENTITLEMENT');
-  const repo=repository(ctx);
-  const {modules,version}=await repo.settings();
-  return {repo,info:{modules,version,limits:cap,state:access.state,plan:quote.plan,dependencies,
-    writable:access.write&&member.role!=='viewer',owner:member.role==='owner'}};
+  return {cap,access:{...access,plan:quote.plan}};
 }
 async function overview(ctx,exporting=false) {
   const {repo,info}=await authorize(ctx,exporting?'export':'read');
@@ -77,6 +80,10 @@ async function execute(ctx,op,body) {
     const current=find(records,data.recordId,[item.kind]);
     ensure(current.revision===data.revision&&current.code===item.code,409,'STALE_RECORD');
     const {kind,code,...changes}=item;
+    if(kind==='customer' && current.email!==changes.email) {
+      ensure(info.owner,403,'ACCESS_DENIED');
+      changes.emailEpoch=(current.emailEpoch||0)+1;
+    }
     return done([(await repo.revise(current,changes))._id]);
   }
   const entries=await repo.entries();
@@ -84,4 +91,4 @@ async function execute(ctx,op,body) {
   const entry=posting(op,data,records,entries,modules);
   return done([(await repo.post(entry))._id]);
 }
-module.exports={overview,checkImport,execute};
+module.exports={plan,overview,checkImport,execute};

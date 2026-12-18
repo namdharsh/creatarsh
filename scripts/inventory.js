@@ -4,7 +4,7 @@ const fs = require('node:fs');
 process.env.NODE_ENV = 'test';
 process.env.LEGACY_PREVIEW = '0';
 for (const key of Object.keys(process.env)) {
-  if (/^(OPERATIONS_|ANNUAL_|STOREFRONT_|IDENTITY_|SMTP_|MONGODB_|RAZORPAY_|MANAGER_|CUSTOMER_|CORS_|PORT$)/.test(key)) delete process.env[key];
+  if (/^(PORTAL_|OPERATIONS_|ANNUAL_|STOREFRONT_|IDENTITY_|SMTP_|MONGODB_|RAZORPAY_|MANAGER_|CUSTOMER_|CORS_|PORT$)/.test(key)) delete process.env[key];
 }
 const app = require('../server/server');
 // Resolve alongside the server even when the compatibility install is present.
@@ -41,6 +41,10 @@ const pilot=require('express')();
 require('../server/identity/routes').install(pilot,{identityOrigin:'http://127.0.0.1:5000',annualEnabled:true,operationsEnabled:true},mongoose.connection,'customer');
 const opsRoutes=registered(pilot).filter(r=>r.path.includes('/operations'));
 const opsModels=mongoose.modelNames().filter(n=>n.startsWith('Operations')).sort();
+const portals=require('express')();
+require('../server/identity/routes').install(portals,{identityOrigin:'http://127.0.0.1:5000',annualEnabled:true,operationsEnabled:true,portalEnabled:true},mongoose.connection,'customer');
+const portalRoutes=registered(portals).filter(r=>!registered(pilot).some(p=>p.path===r.path&&p.method===r.method));
+const portalModels=mongoose.modelNames().filter(name=>name.startsWith('Portal')).sort();
 const siteSummary='With STOREFRONT_ENABLED=1 the [storefront](#phase-2-storefront) adds '+siteApi.length+' v1 pairs and '+siteModels.length+' models. See [CMS contracts](STOREFRONT_API.md).';
 const code = value => '`'+value+'`';
 const summary = 'Default corporate mode has '+routes.length+' explicit method/path pairs, '+api.length+' API pairs, '+guarded.length+' guarded, '+v1.length+' under /api/v1, '+models.length+' models.';
@@ -57,7 +61,12 @@ const out = ['# Express routes and MongoDB models', '', summary, '',
 'All /api requests receive no-store. The terminal /api middleware returns JSON 404, including unmatched versioned requests. Other misses use Express 404. Health aliases were added in Phase 0. The registry shown uses normal corporate mode. Optional local legacy preview adds the customer static tree, resume assets, tools, manifest and customer page handlers before corporate redirects. Existing GET /api/health still reports database state without changing HTTP status.', '',
 '## Registered models', '',
 'Top-level schema paths include automatic timestamps, identifiers and version keys where present. Declared secondary indexes are not proof of indexes built on a server. MongoDB also indexes _id. No tenant key is added in Phase 0.', ''];
-for (const name of [...models,...identityModels,...siteModels,...annualModels,...opsModels]) {
+for (const name of [...models,...identityModels,...siteModels,...annualModels,...opsModels,...portalModels]) {
+  if(name===portalModels[0]) out.push('## Phase 5 portal and studio','',
+    'Requires PORTAL_ENABLED=1 and operations. See [contracts](PHASE_5.md).','',
+    '| Method | Path | Entry check |','|---|---|---|',
+    ...portalRoutes.map(r=>'| '+r.method+' | '+code(r.path)+' | '+(r.path.startsWith('/b/')?'published tenant page':r.gate)+' |'),'',
+    '### Portal models','');
   if(name===opsModels[0]) out.push('## Phase 4 business operations','',
     'Requires OPERATIONS_ENABLED=1 and a launched annual pilot. See [contracts](PHASE_4.md).','',
     '| Method | Path | Entry check |','|---|---|---|',
@@ -161,11 +170,22 @@ add('customer/js/operations.js','v1/businesses/:businessId/','GET=operations GET
 const opsCalls=calls.splice(storeStart);
 if(opsCalls.length!==opsRoutes.length || opsCalls.some(c=>!opsRoutes.some(r=>r.method===c.method&&normalize(r.path)===normalize(c.path)))) throw Error('Unregistered operations call');
 console.log(opsCalls.length+' operations v1 calls matched, '+opsModels.length+' additional models.');
+for(const prefix of ['v1/businesses/:businessId/portal/','v1/platform/businesses/:businessId/portal/']) {
+  add('customer/js/portal.js',prefix,'GET=studio POST=studio/draft POST=studio/preview POST=studio/publish POST=studio/rollback');
+}
+add('customer/js/portal.js','v1/businesses/:businessId/','GET=portal POST=portal/invite POST=portal/revoke POST=portal/transition POST=portal/notify');
+add('customer/js/portal.js','v1/','GET=personal/files/:id POST=customer-links/preview GET=personal/relationships GET=personal/relationships/:businessId/:linkId POST=personal/relationships/:businessId/:linkId/requests POST=personal/relationships/:businessId/:linkId/consent');
+add('customer/js/workspace.js','v1/','POST=customer-links/claim');
+const portalCalls=calls.splice(storeStart);
+if(portalCalls.length!==portalRoutes.length-1 || portalCalls.some(c=>!portalRoutes.some(r=>r.method===c.method&&normalize(r.path)===normalize(c.path)))) throw Error('Unregistered portal call');
+console.log(portalCalls.length+' portal v1 calls matched, '+portalModels.length+' additional models and one public route.');
 const results = calls.map(c=>({...c,match:api.find(r=>r.method===c.method && normalize(r.path)===normalize(c.path))}));
 const missing=results.filter(c=>!c.match);
 const stats = results.length+' caller/method/path rows, '+missing.length+' unmatched rows, '+new Set(missing.map(c=>c.method+' '+normalize(c.path))).size+' distinct unmatched method/path pairs.';
 const matrix=['# Client API compatibility','',stats,'',
 'Browser calls were reviewed manually, expanding modes and CMS keys. Dart request literals come from the service files plus the admin screen. Query strings are omitted, placeholders are normalized and repeated calls in a file are collapsed. Includes dormant clients and the opt-in preview. corporate.js is the current public client. Refresh the reviewed list in scripts/inventory.js when the UI changes. MATCH describes registration only. MISSING falls through to JSON 404.', '',
+'## Phase 5 portal and studio','',
+...portalCalls.map(c=>'- MATCH '+c.method+' '+code(c.path)),'',
 '## Phase 4 operations pilot','',
 ...opsCalls.map(c=>'- MATCH '+c.method+' '+code(c.path)),'',
 '## Phase 3 workspace in test mode','',

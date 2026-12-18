@@ -554,7 +554,7 @@ Indexes — `{"businessId":1,"sequence":1}` unique, `{"businessId":1,"reverses":
 
 ### OperationsRecord · `operationsrecords`
 
-`businessId`: ObjectId, `kind`: String, `code`: String, `name`: String, `email`: String, `phone`: String, `note`: String, `paise`: Number, `revision`: Number, `actorId`: ObjectId, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date
+`businessId`: ObjectId, `kind`: String, `code`: String, `name`: String, `email`: String, `emailEpoch`: Number, `phone`: String, `note`: String, `paise`: Number, `revision`: Number, `actorId`: ObjectId, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date
 
 Indexes — `{"businessId":1,"code":1}` unique, `{"businessId":1,"kind":1}`.
 
@@ -563,3 +563,65 @@ Indexes — `{"businessId":1,"code":1}` unique, `{"businessId":1,"kind":1}`.
 `businessId`: ObjectId, `modules`: Array, `version`: Number, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date
 
 Indexes — `{"businessId":1}` unique.
+
+## Phase 5 portal and studio
+
+Requires PORTAL_ENABLED=1 and operations. See [contracts](PHASE_5.md).
+
+| Method | Path | Entry check |
+|---|---|---|
+| GET | `/b/:slug` | published tenant page |
+| GET | `/api/v1/businesses/:businessId/portal/studio` | selected owner |
+| POST | `/api/v1/businesses/:businessId/portal/studio/draft` | selected owner |
+| POST | `/api/v1/businesses/:businessId/portal/studio/preview` | selected owner |
+| POST | `/api/v1/businesses/:businessId/portal/studio/publish` | selected owner |
+| POST | `/api/v1/businesses/:businessId/portal/studio/rollback` | selected owner |
+| GET | `/api/v1/platform/businesses/:businessId/portal/studio` | platform admin + step-up |
+| POST | `/api/v1/platform/businesses/:businessId/portal/studio/draft` | platform admin + step-up |
+| POST | `/api/v1/platform/businesses/:businessId/portal/studio/preview` | platform admin + step-up |
+| POST | `/api/v1/platform/businesses/:businessId/portal/studio/publish` | platform admin + step-up |
+| POST | `/api/v1/platform/businesses/:businessId/portal/studio/rollback` | platform admin + step-up |
+| GET | `/api/v1/businesses/:businessId/portal` | selected owner |
+| POST | `/api/v1/businesses/:businessId/portal/invite` | selected owner |
+| POST | `/api/v1/businesses/:businessId/portal/revoke` | selected owner |
+| POST | `/api/v1/businesses/:businessId/portal/transition` | selected owner |
+| POST | `/api/v1/businesses/:businessId/portal/notify` | selected owner |
+| POST | `/api/v1/customer-links/preview` | verified recipient |
+| POST | `/api/v1/customer-links/claim` | verified recipient |
+| GET | `/api/v1/personal/relationships` | personal owner |
+| GET | `/api/v1/personal/relationships/:businessId/:linkId` | claimed relationship |
+| POST | `/api/v1/personal/relationships/:businessId/:linkId/requests` | claimed relationship |
+| POST | `/api/v1/personal/relationships/:businessId/:linkId/consent` | claimed relationship |
+| GET | `/api/v1/personal/files/:id` | personal owner |
+
+### Portal models
+
+### PortalLink · `portallinks`
+
+`businessId`: ObjectId, `contactId`: ObjectId, `userId`: ObjectId, `email`: String, `epoch`: Number, `issuer`: ObjectId, `digest`: String, `expires`: Date, `state`: String, `grants`: Array, `consent`: Boolean, `claimedAt`: Date, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date
+
+Indexes — `{"businessId":1,"contactId":1}` unique, `{"userId":1,"state":1}`, `{"digest":1}` unique.
+
+### PortalNotice · `portalnotices`
+
+`businessId`: ObjectId, `linkId`: ObjectId, `requestId`: ObjectId, `status`: String, `module`: String, `approvedBy`: ObjectId, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date
+
+Indexes — `{"businessId":1,"linkId":1,"requestId":1,"status":1}` unique.
+
+### PortalPage · `portalpages`
+
+`businessId`: ObjectId, `slug`: String, `live`: Number, `counter`: Number, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date
+
+Indexes — `{"businessId":1}` unique, `{"slug":1}` unique.
+
+### PortalRequest · `portalrequests`
+
+`businessId`: ObjectId, `linkId`: ObjectId, `contactId`: ObjectId, `module`: String, `version`: Number, `workflow`: String, `status`: String, `answers`: Array, `item.id`: ObjectId, `item.name`: String, `item.quantity`: Number, `item.unitPaise`: Number, `slot`: Date, `requestKey`: String, `hash`: String, `changes`: Array, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date
+
+Indexes — `{"businessId":1,"linkId":1,"requestKey":1}` unique, `{"businessId":1,"createdAt":-1}`, `{"businessId":1,"slot":1}` unique.
+
+### PortalRevision · `portalrevisions`
+
+`businessId`: ObjectId, `version`: Number, `base`: Number, `config`: Mixed, `author`: ObjectId, `publishedAt`: Date, `publisher`: ObjectId, `source`: Number, `_id`: ObjectId, `createdAt`: Date, `updatedAt`: Date
+
+Indexes — `{"businessId":1,"version":1}` unique.

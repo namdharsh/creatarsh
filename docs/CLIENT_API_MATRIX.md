@@ -4,6 +4,31 @@
 
 Browser calls were reviewed manually, expanding modes and CMS keys. Dart request literals come from the service files plus the admin screen. Query strings are omitted, placeholders are normalized and repeated calls in a file are collapsed. Includes dormant clients and the opt-in preview. corporate.js is the current public client. Refresh the reviewed list in scripts/inventory.js when the UI changes. MATCH describes registration only. MISSING falls through to JSON 404.
 
+## Phase 5 portal and studio
+
+- MATCH GET `/api/v1/businesses/:businessId/portal/studio`
+- MATCH POST `/api/v1/businesses/:businessId/portal/studio/draft`
+- MATCH POST `/api/v1/businesses/:businessId/portal/studio/preview`
+- MATCH POST `/api/v1/businesses/:businessId/portal/studio/publish`
+- MATCH POST `/api/v1/businesses/:businessId/portal/studio/rollback`
+- MATCH GET `/api/v1/platform/businesses/:businessId/portal/studio`
+- MATCH POST `/api/v1/platform/businesses/:businessId/portal/studio/draft`
+- MATCH POST `/api/v1/platform/businesses/:businessId/portal/studio/preview`
+- MATCH POST `/api/v1/platform/businesses/:businessId/portal/studio/publish`
+- MATCH POST `/api/v1/platform/businesses/:businessId/portal/studio/rollback`
+- MATCH GET `/api/v1/businesses/:businessId/portal`
+- MATCH POST `/api/v1/businesses/:businessId/portal/invite`
+- MATCH POST `/api/v1/businesses/:businessId/portal/revoke`
+- MATCH POST `/api/v1/businesses/:businessId/portal/transition`
+- MATCH POST `/api/v1/businesses/:businessId/portal/notify`
+- MATCH GET `/api/v1/personal/files/:id`
+- MATCH POST `/api/v1/customer-links/preview`
+- MATCH GET `/api/v1/personal/relationships`
+- MATCH GET `/api/v1/personal/relationships/:businessId/:linkId`
+- MATCH POST `/api/v1/personal/relationships/:businessId/:linkId/requests`
+- MATCH POST `/api/v1/personal/relationships/:businessId/:linkId/consent`
+- MATCH POST `/api/v1/customer-links/claim`
+
 ## Phase 4 operations pilot
 
 - MATCH GET `/api/v1/businesses/:businessId/operations`

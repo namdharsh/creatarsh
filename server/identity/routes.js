@@ -18,10 +18,12 @@ function install(app, config, connection, directory) {
   const store=config.storefrontEnabled?require('../storefront/routes'):null;
   const annual=config.annualEnabled?require('../annual/routes'):null;
   const operations=config.operationsEnabled?require('../operations/routes'):null;
+  const portal=config.portalEnabled?require('../portal/routes'):null;
   let ready=false;
   connection.once('connected',()=>{
     prepare().then(()=>annual && require('../annual/models').prepare())
       .then(()=>operations && require('../operations/models').prepare())
+      .then(()=>portal && require('../portal/models').prepare())
       .then(()=>store?.prepare(config,connection)).then(()=>{ready=true;}).catch(()=>console.error('Identity setup failed. Check replica set and unique indexes.'));
   });
   const enabled=()=>ready && connection.readyState===1;
@@ -72,7 +74,7 @@ function install(app, config, connection, directory) {
       const ctx=await authenticate(req,tx,true);
       return ctx ? overview(ctx) : null;
     });
-    if (info) return {...info,operations:Boolean(operations),annual:Boolean(annual),storefront:Boolean(store),csrf:cookie.csrf(req.sessionKey)};
+    if (info) return {...info,portal:Boolean(portal),operations:Boolean(operations),annual:Boolean(annual),storefront:Boolean(store),csrf:cookie.csrf(req.sessionKey)};
     return {user:null,csrf:cookie.set(res,random())};
   });
   for (const [action,purpose] of [['register','verify'],['recover','recover']]) {
@@ -135,6 +137,7 @@ function install(app, config, connection, directory) {
   secure('get','/platform/audit','platform admin + step-up',accounts.platformEvents);
   annual?.install(secure);
   operations?.install(secure);
+  portal?.install({app,enabled,secure,mail});
   if (store) store.install({app,config,cookie,enabled,secure,route,directory});
   return enabled;
 }

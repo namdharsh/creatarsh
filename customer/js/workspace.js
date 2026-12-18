@@ -7,7 +7,8 @@
   const changes=window.BroadcastChannel ? new BroadcastChannel('creatarsh-session') : null;
   const fragments=new URLSearchParams(location.hash.slice(1));
   if (location.hash) history.replaceState(null,'',location.pathname);
-  let link=['verify','recover','join','elevate'].find(key=>fragments.has(key));
+  let openRelationships=fragments.has('relationships');
+  let link=['claim','verify','recover','join','elevate'].find(key=>fragments.has(key));
   let token=fragments.get(link);
   fragments.delete(link);
   let page=({'/register':'register','/forgot-password':'recover'})[location.pathname] || 'login';
@@ -23,6 +24,18 @@
   const title=(label,description)=>`<div class="workspace-heading"><div class="kicker">${esc(business?.role||'Personal workspace')}</div>
     <h1>${esc(label)}</h1><p>${esc(description)}</p></div>`;
   const errors={
+    INVALID_GRANTS:'Select at least one customer module under Invite permissions.',
+    SLUG_LOCKED:'The published address is permanent.',
+    SLUG_TAKEN:'That address is in use. Save a draft with another slug.',
+    INVALID_SCHEMA:'Check field keys, choices and modules. Choose at least one dashboard metric and a customer module.',
+    STALE_VERSION:'A newer version is available. Reload before continuing.',
+    CONTACT_CHANGED:'Check the contact address and reload.',
+    LINK_EXISTS:'Revoke existing access before inviting again.',
+    IDENTITY_BOUND:'This contact is already bound to another identity.',
+    SLOT_EXPIRED:'That time has passed.',
+    SLOT_TAKEN:'A visit is already approved at that time.',
+    CONFLICT:'This change conflicts with a saved record. Refresh the workspace.',
+    NOT_PERMITTED:'Check notification consent and current access.',
     GATEWAY_UNAVAILABLE:'Test gateway unavailable. Retry to recover the same checkout.',
     GATEWAY_MISMATCH:'Payment details did not match. Contact support.',
     INVALID_STAGE:'This stage has changed. Reload the request.',
@@ -88,7 +101,7 @@
   };
   function signIn(view) {
     const [name,description,fields,button]=screens[view];
-    const help=link==='join'?'<p class="small">Use the invited address. If you’re new, create an account and reopen your invitation after verification.</p>':'';
+    const help=['join','claim'].includes(link)?'<p class="small">Use the invited address. If you’re new, create an account and reopen your invitation after verification.</p>':'';
     return `<section class="auth">
       <div class="art"><div class="kicker">Creatarsh workspace</div>
         <h2>One account.<br><span>Every workspace.</span></h2>
@@ -182,7 +195,8 @@
     return refresh(op==='reconcile'&&!result.verified?'No verified payment found.':'');
   }
   const operations=window.createOperations({api,post,esc,date,action,refresh,title,tell});
-  const nav={operations:'Business operations',annual:'Annual plan',pipeline:'Implementation',dashboard:'Overview',notes:'Notes',create:'New business',team:'Team',audit:'Activity',security:'Sessions',platform:'Platform'};
+  const portal=window.createPortal({api,post,title,esc,date,action,refresh,tell});
+  const nav={relationships:'My businesses',studio:'Portal studio',desk:'Customer desk',customize:'Customization',operations:'Business operations',annual:'Annual plan',pipeline:'Implementation',dashboard:'Overview',notes:'Notes',create:'New business',team:'Team',audit:'Activity',security:'Sessions',platform:'Platform'};
   function layout(content,keys) {
     const options=state.businesses.map(b=>`<option value="${b.id}" ${b.id===state.businessId?'selected':''}>${esc(b.name)} · ${b.role}</option>`);
     return `<div class="layout"><aside>
@@ -205,6 +219,7 @@
     const list=items.map(n=>`<article class="stack">
       <div class="row between"><span class="small">${date(n.updatedAt)}</span>${write?action('remove','Delete','link danger',n._id):''}</div>
       <p>${esc(n.text)}</p>
+      ${!business&&state.portal?action('portal-file','Download text file','link',n._id):''}
       ${n.comments.map(c=>`<p class="small">↳ ${esc(c.text)}</p>`).join('')}
       ${write?`<details><summary>Edit or comment</summary><div class="stack">
         ${editor('edit',n._id,n.text,'Edit note')}${editor('comment',n._id,'','Add comment')}</div></details>`:''}
@@ -247,6 +262,11 @@
     const keys=['notes','create'];
     if(state.storefront) keys.unshift('dashboard');
     if (business?.role==='owner') keys.push('team','audit');
+    if(state.portal) {
+      if(!business) keys.push('relationships');
+      if(business?.role==='owner') keys.push('desk','studio');
+      if(state.user.platformRole==='admin') keys.push('customize');
+    }
     if(state.operations&&business) keys.unshift('operations');
     if(state.annual&&business?.role==='owner') keys.push('annual');
     if(state.annual&&state.user.platformRole==='admin') keys.push('pipeline');
@@ -254,7 +274,9 @@
     if (state.user.platformRole==='admin') keys.push('platform');
     if (!keys.includes(page)) page=keys[0];
     let content;
-    if (link==='join'||link==='elevate') {
+    if(state.portal&&link==='claim') {
+      content=await portal.claim(token,state.user.email);
+    } else if (link==='join'||link==='elevate') {
       const join=link==='join';
       let prompt='Confirm platform access';
       if (join) {
@@ -269,6 +291,8 @@
       }
       content=title(prompt,'Signed in as '+state.user.email)+
         `<div class="actions">${action(link,join?'Accept invitation':'Confirm access','')}${action('dismiss','Dismiss')}</div>`;
+    } else if(['relationships','desk','studio','customize'].includes(page)) {
+      content=await portal.view(page,scope);
     } else if(page==='operations') {
       content=await operations.view(scope,business);
     } else if(page==='annual'||page==='pipeline') {
@@ -308,11 +332,21 @@
   }
   async function refresh(message) {
     state=await api('/session');
+    if(state.user&&state.portal&&openRelationships) {
+      if(state.businessId) {
+        await post('/workspaces/switch',{businessId:null});
+        state=await api('/session');
+        changes?.postMessage('workspace');
+      }
+      page='relationships';
+      openRelationships=false;
+    }
     if (state.storefront && state.user && !link && ['/login','/register','/account'].includes(location.pathname))
       history.replaceState(null,'','/dashboard');
     await render(message);
   }
   async function select(id) {
+    portal.reset();
     await post('/workspaces/switch',{businessId:id||null});
     changes?.postMessage('workspace');
     before='';
@@ -323,6 +357,13 @@
     const task=form.dataset.task;
     const id=form.dataset.id;
     const data=Object.fromEntries(new FormData(form));
+    if(task==='portal') {
+      if(form.dataset.op!=='claim') return portal.submit(form);
+      await post('/customer-links/claim',{token,consent:data.consent==='yes'});
+      forget();
+      openRelationships=true;
+      return refresh('Customer account linked.');
+    }
     if(task==='ops') return operations.submit(form);
     if(task.startsWith('annual-')) return annualSubmit(task.slice(7),data);
     if (task==='login') {
@@ -358,11 +399,13 @@
     await refresh();
   }
   async function click(task,id,button) {
+    if(task.startsWith('portal-')) return portal.click(task.slice(7),id,button);
     if(task.startsWith('ops-')) return operations.click(task,id,button);
     if(task==='choose') return select(id);
     if (task==='logout') {
       await post('/auth/logout');
       targetBusiness='';
+      portal.reset();
       changes?.postMessage('account');
       page='login';
       before='';

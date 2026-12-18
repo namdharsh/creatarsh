@@ -78,6 +78,10 @@ function loadConfig(env = process.env) {
   if(!['0','1'].includes(env.OPERATIONS_ENABLED??'0') || (operationsEnabled&&!annualEnabled)) {
     errors.push('Operations pilot requires annual test mode.');
   }
+  const portalEnabled=env.PORTAL_ENABLED==='1';
+  if(!['0','1'].includes(env.PORTAL_ENABLED??'0') || (portalEnabled&&!operationsEnabled)) {
+    errors.push('Portal pilot requires operations.');
+  }
   const annualKeys=[env.ANNUAL_KEY_ID,env.ANNUAL_KEY_SECRET,env.ANNUAL_WEBHOOK_SECRET];
   if(!['0','1'].includes(env.ANNUAL_ENABLED??'0') ||
     (annualEnabled && (!identityEnabled || nodeEnv==='production')) ||
@@ -93,7 +97,7 @@ function loadConfig(env = process.env) {
     error.statusCode = 500;
     throw error;
   }
-  return Object.freeze({ operationsEnabled,annualEnabled,storefrontEnabled,mediaOrigin,identityEnabled, identityOrigin, legacyPreview: !identityEnabled && nodeEnv !== 'production' && env.LEGACY_PREVIEW === '1', nodeEnv, isProduction: nodeEnv === 'production', port, corsOrigins, mongoUri: env.MONGODB_URI || '' });
+  return Object.freeze({ portalEnabled,operationsEnabled,annualEnabled,storefrontEnabled,mediaOrigin,identityEnabled, identityOrigin, legacyPreview: !identityEnabled && nodeEnv !== 'production' && env.LEGACY_PREVIEW === '1', nodeEnv, isProduction: nodeEnv === 'production', port, corsOrigins, mongoUri: env.MONGODB_URI || '' });
 }
 
 module.exports = { loadConfig, parseCsv };

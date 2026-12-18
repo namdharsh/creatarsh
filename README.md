@@ -1,6 +1,10 @@
-# CREATARSH · Phase 4
+# CREATARSH · Phase 5
 
 The current website serves the corporate overview at / and the [Website Control Centre](docs/WEBSITE_CMS_MANAGER.md) at /manager/. Production release is blocked. Start with [implementation status](docs/IMPLEMENTATION_STATUS.md). Older phase reports, deployment notes and Flutter READMEs reflect other revisions and are historical references.
+
+## Customer portal and studio
+
+The [Phase 5 pilot guide](docs/PHASE_5.md) covers tenant pages at /b/:slug, verified customer claims, per-customer permissions, requests, invoices, in-app notifications and versioned portal configuration. Start from /workspace in a local launched pilot. Owners use Portal studio and Customer desk. Customers use Personal → My businesses. PORTAL_ENABLED defaults to 0 and requires operations, annual test mode and identity. See [desktop and mobile examples](docs/design/README.md#phase-5).
 
 ## Business operations
 
@@ -58,6 +62,8 @@ npm run test:annual
 npm run test:annual:browser
 npm run test:operations
 npm run test:operations:browser
+npm run test:portal
+npm run test:portal:browser
 npm run inventory   # rewrites the two generated reference tables
 npm run verify      # includes inherited tests, currently exits 1
 ```

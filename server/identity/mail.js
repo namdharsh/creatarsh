@@ -2,7 +2,7 @@
 const nodemailer = require('nodemailer');
 const { Fault } = require('./validation');
 const subjects = {verify:'Complete your registration',recover:'Reset your password',
-  join:'Join a workspace',elevate:'Confirm platform access',notice:'Account information'};
+  join:'Join a workspace',claim:'Claim your customer invitation',elevate:'Confirm platform access',notice:'Account information'};
 function createMailer(config) {
   const local = !config.isProduction && process.env.SMTP_HOST === '127.0.0.1';
   const smtp = nodemailer.createTransport({
@@ -14,7 +14,7 @@ function createMailer(config) {
   return async function send(to, purpose, token) {
     const message = token
       ? subjects[purpose] + ' at ' + config.identityOrigin + '/workspace#' + purpose + '=' + token +
-        '\nThis private link expires in ' + ({verify:'30 minutes',recover:'15 minutes',join:'48 hours',elevate:'5 minutes'})[purpose] + '.'
+        '\nThis private link expires in ' + ({verify:'30 minutes',recover:'15 minutes',join:'48 hours',claim:'48 hours',elevate:'5 minutes'})[purpose] + '.'
       : 'If you already have an account, sign in or use recovery. Otherwise register at ' + config.identityOrigin + '/workspace.';
     try {
       const result = await smtp.sendMail({from:process.env.SMTP_FROM,to,subject:'CREATARSH · '+subjects[purpose],

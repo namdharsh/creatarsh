@@ -12,7 +12,7 @@ const Settings=model('Settings',{modules:[String],version:Number},[[{},unique]])
 const Record=model('Record',{
   kind:{type:String,enum:['customer','supplier','product','service'],required:true,immutable:true},
   code:{type:String,required:true,immutable:true},name:{type:String,required:true},
-  email:String,phone:String,note:String,paise:Number,revision:Number,actorId:oid
+  email:String,emailEpoch:Number,phone:String,note:String,paise:Number,revision:Number,actorId:oid
 },[[{code:1},unique],[{kind:1}]]);
 const line=new mongoose.Schema({itemId:oid,kind:String,code:String,name:String,quantity:Number,unitPaise:Number},
   {_id:false,strict:'throw'});

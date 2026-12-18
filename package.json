@@ -31,7 +31,9 @@
     "identity:migrate": "node server/identity/migrate.js",
     "test:annual:browser": "node tests/local-mongo.js --phase3 --browser",
     "test:operations": "node tests/local-mongo.js --phase4",
-    "test:operations:browser": "node tests/local-mongo.js --phase4 --browser"
+    "test:operations:browser": "node tests/local-mongo.js --phase4 --browser",
+    "test:portal": "node tests/local-mongo.js --phase5",
+    "test:portal:browser": "node tests/local-mongo.js --phase5 --browser"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

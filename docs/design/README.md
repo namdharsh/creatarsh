@@ -73,3 +73,14 @@ Local Chromium captures with synthetic data and external browser traffic blocked
 | Business dashboard | [Desktop](phase4/desktop-dashboard.png) | [Mobile](phase4/mobile-dashboard.png) |
 | Invoice and payment | [Desktop](phase4/desktop-sales.png) | [Mobile](phase4/mobile-sales.png) |
 | Reconciliation | [Desktop](phase4/desktop-reports.png) | [Mobile](phase4/mobile-reports.png) |
+
+## Phase 5
+
+Local Chromium captures from the isolated pilot using synthetic records and two browser sessions. Run `npm run test:portal:browser` to regenerate.
+
+| Screen | Desktop 1440 × 960 | Mobile 390 × 844 |
+|---|---|---|
+| Published tenant page | [Desktop](phase5/desktop-public.png) | [Mobile](phase5/mobile-public.png) |
+| Linked customer | [Desktop](phase5/desktop-customer.png) | [Mobile](phase5/mobile-customer.png) |
+| Customization and preview | [Desktop](phase5/desktop-studio.png) | [Mobile](phase5/mobile-studio.png) |
+| Customer desk | [Desktop](phase5/desktop-desk.png) | [Mobile](phase5/mobile-desk.png) |
