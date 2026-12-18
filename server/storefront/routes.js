@@ -11,14 +11,14 @@ const repo=require('./repository');
 const media=require('./media');
 const {render,layout,canonical}=require('./views');
 
-async function prepare(config,connection) {
+async function prepare(config,connection,monitor) {
   await repo.prepare(config);
   let running=false;
   async function tick() {
     if (running || connection.readyState!==1) return;
     running=true;
     try {await service.publishDue(config);}
-    catch {console.error('Storefront scheduler failed. Check the revision queue.');}
+    catch {monitor.alert('publish_failed',{area:'cms'});}
     finally {running=false;}
   }
   await tick();
@@ -28,8 +28,7 @@ async function prepare(config,connection) {
 }
 function install({app,config,cookie,enabled,secure,route,directory}) {
   const gate='CMS editor';
-  app.use('/api/public/leads',createRateLimiter({max:20}));
-  app.use('/api/public/leads',express.json({limit:'16kb'}),(req,res,next)=>{
+  app.use('/api/public/leads',express.json({limit:'16kb',inflate:false}),(req,res,next)=>{
     if (req.method!=='POST') return next();
     const body=req.body;
     if (req.headers.origin!==config.identityOrigin || !req.is('application/json')) {

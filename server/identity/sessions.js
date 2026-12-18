@@ -37,7 +37,7 @@ async function authenticate(req, tx, optional = false) {
   const now = new Date();
   const session = req.sessionKey && await Session.findOneAndUpdate({
     digest:digest(req.sessionKey), expiresAt:{$gt:now},idleUntil:{$gt:now}
-  },{$set:{idleUntil:new Date(Date.now()+idle)}},{new:true,session:tx});
+  },{$set:{idleUntil:new Date(Date.now()+idle)}},{returnDocument:'after',session:tx});
   if (!session && optional) return null;
   ensure(session,401,'SIGN_IN_REQUIRED');
   const user = await User.findOne({_id:session.userId,active:true,verifiedAt:{$ne:null}}).session(tx);
@@ -47,6 +47,11 @@ async function authenticate(req, tx, optional = false) {
 }
 async function start(tx, req, user) {
   if (req.sessionKey) await Session.deleteOne({digest:digest(req.sessionKey)},{session:tx});
+  const overflow=await Session.find({userId:user._id}).sort({_id:-1}).skip(9).select('_id').session(tx);
+  if(overflow.length) {
+    await Session.deleteMany({userId:user._id,_id:{$in:overflow.map(s=>s._id)}},{session:tx});
+    await audit(tx,'SESSION_LIMIT_REVOKED',user._id);
+  }
   const key = random();
   await new Session({digest:digest(key),userId:user._id,expiresAt:new Date(Date.now()+lifetime),
     idleUntil:new Date(Date.now()+idle)}).save({session:tx});

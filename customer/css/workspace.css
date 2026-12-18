@@ -76,3 +76,13 @@ form.inline label{flex:1;min-width:min(160px,100%)}
 .tool-entry p{margin-top:8px}
 @media(max-width:790px){.destinations{display:flex;flex-wrap:wrap}}
 .stack code{overflow-wrap:anywhere}.stack input[type=checkbox]{width:auto;justify-self:start}
+.care .row{flex-wrap:wrap;gap:8px}
+.care .tag{text-transform:capitalize}
+.care-fields{display:grid;grid-template-columns:1fr 2fr;gap:16px}
+.care-item,.care-answer{overflow-wrap:anywhere}
+.care-item h3,.care-answer strong{display:block;margin-bottom:6px}
+.care-answer{background:#eff8e9;border-left:3px solid #40865c;padding:14px;border-radius:6px}
+.care details p+button{margin-top:14px}
+.skip-content{position:fixed;top:8px;left:8px;z-index:5;padding:10px;background:white;transform:translateY(-180%)}
+.skip-content:focus{transform:none}
+@media(max-width:620px){.care-fields{grid-template-columns:1fr}.care button{min-height:44px}}

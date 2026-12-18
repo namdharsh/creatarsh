@@ -8,7 +8,7 @@ const { loadConfig } = require('../server/config/env');
 
 // Isolate tests from both .env and inherited service settings.
 for (const name of Object.keys(process.env)) {
-  if (/^(?:PORTAL_|OPERATIONS_|ANNUAL_|STOREFRONT_|IDENTITY_|SMTP_|MONGODB_|MANAGER_|CUSTOMER_|RAZORPAY_|CORS_|JWT_|PORT$)/.test(name)) delete process.env[name];
+  if (/^(?:MAX_INFLIGHT|SLOW_REQUEST_MS|LOG_REQUESTS|PORTAL_|OPERATIONS_|ANNUAL_|STOREFRONT_|IDENTITY_|SMTP_|MONGODB_|MANAGER_|CUSTOMER_|RAZORPAY_|CORS_|JWT_|PORT$)/.test(name)) delete process.env[name];
 }
 process.env.NODE_ENV = 'test';
 process.env.LEGACY_PREVIEW = '1';
@@ -44,7 +44,7 @@ test('live is independent of readiness and protected API results are non-cacheab
 test('every customer/manager guarded route rejects anonymous requests', async () => {
   let checked = 0;
   for (const {route} of app._router.stack) {
-    if (!route?.stack.some(handler => ['requireManager','requireCustomer'].includes(handler.name))) continue;
+    if (!route?.stack.some(handler => ['requireAdmin','requireManager','requireCustomer'].includes(handler.name))) continue;
     const path = route.path.replace(/:\w+/g, 'example');
     const method = Object.keys(route.methods)[0].toUpperCase();
     assert.equal((await request(path, {method})).status, 401, method + ' ' + path);

@@ -3,8 +3,13 @@ const {Business, Member, Invite, User, Audit, Session, audit} = require('./model
 const {roles, fields, ensure, text, email, id, random, digest, token} = require('./validation');
 const {tenant} = require('./context');
 
+async function membershipCapacity(user,tx) {
+  await User.updateOne({_id:user._id},{$inc:{revision:1}},{session:tx});
+  ensure(await Member.countDocuments({userId:user._id,active:true}).session(tx)<50,429,'WORKSPACE_LIMIT');
+}
 async function create({user,tx},body) {
   fields(body,['name']);
+  await membershipCapacity(user,tx);
   const business = await new Business({name:text(body.name)}).save({session:tx});
   await new Member({businessId:business._id,userId:user._id,role:'owner'}).save({session:tx});
   await audit(tx,'BUSINESS_CREATED',user._id,{businessId:business._id});
@@ -30,10 +35,11 @@ async function invite({business,user,tx},body) {
   if (account) {
     ensure(!await Member.exists({businessId,userId:account._id,active:true}).session(tx),409,'ALREADY_MEMBER');
   }
+  ensure(await Invite.countDocuments({businessId,email:{$ne:address},expiresAt:{$gt:new Date()}}).session(tx)<100,429,'INVITATION_LIMIT');
   const raw=random();
   const draft=await Invite.findOneAndUpdate({businessId,email:address},
     {$set:{issuer:user._id,role:body.role,digest:digest(raw),expiresAt:new Date(Date.now()+48*3600000)}},
-    {upsert:true,new:true,session:tx});
+    {upsert:true,returnDocument:'after',session:tx});
   await audit(tx,'INVITATION_CREATED',user._id,{businessId,targetId:draft._id});
   return {raw,address,businessId,inviteId:draft._id};
 }
@@ -63,6 +69,7 @@ async function accept({user,tx},body) {
   const {id:businessId,role}=target;
   const record=await Member.findOne({businessId,userId:user._id}).session(tx);
   ensure(!record?.active,409,'ALREADY_MEMBER');
+  await membershipCapacity(user,tx);
   // Never reuse a revoked grant ID. Old membership URLs must not apply to a new grant.
   if (record) await Member.deleteOne({_id:record._id,businessId,userId:user._id,active:false},{session:tx});
   const member=await new Member({userId:user._id,businessId,role}).save({session:tx});

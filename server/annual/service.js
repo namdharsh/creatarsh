@@ -151,7 +151,7 @@ async function reconcile(businessId,hash,authorize,refundEvent=false) {
   if(!payment || (refundEvent && !payment.refund)) return {verified:false,stage:d.stage};
   return atomic(async tx=>{
     const ctx=authorize?await authorize(tx):null;
-    const current=await Deal.findOneAndUpdate({businessId},{$inc:{revision:1}},{new:true,session:tx});
+    const current=await Deal.findOneAndUpdate({businessId},{$inc:{revision:1}},{returnDocument:'after',session:tx});
     valid(current.linkId===d.linkId && same(current.quoteId,q._id));
     if(payment.expired) {
       valid(!current.paymentId);

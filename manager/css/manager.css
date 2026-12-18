@@ -107,3 +107,27 @@ input,select,textarea{transition:border-color .2s,box-shadow .2s,background .2s}
 @keyframes manager-fade-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes manager-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Keep manager actions reachable at narrow widths. */
+.top,.manager-counts,.login-box{font-family:Manrope,Arial,sans-serif}
+.top a,.section-head a{text-decoration:none;display:inline-flex;align-items:center}
+.top .btn,.mobile-menu{min-height:44px;justify-content:center;align-items:center;white-space:nowrap}
+.top h1,.section-head h2{font-family:Manrope,Arial,sans-serif}
+.manager-counts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.manager-counts .card{padding:24px;box-shadow:0 5px 22px rgba(20,60,39,.05)!important;border:1px solid #dbe9dc!important}
+.manager-counts h3{color:#42634f;font-size:15px;margin:0 0 12px}
+.manager-counts strong{color:#0f5038;font-size:30px}
+.navitem.active,.navitem:hover{background:#e8f4dd!important;color:#17432e!important}
+.top-actions{align-items:center}
+.section-head .btn.primary{background:#124a34!important;color:#fff;margin-top:8px}
+button:focus-visible,a:focus-visible{outline:3px solid #27764b;outline-offset:3px}
+@media(max-width:760px){
+  .main .top{height:auto;min-height:72px;padding:12px 15px;gap:8px}
+  .top>div:first-child{display:flex;gap:10px;align-items:center;min-width:0}
+  .top h1{overflow-wrap:anywhere;line-height:1.2}
+  .top small,.main .top-actions a{display:none}
+  .sidebar.mobile-open{width:min(85vw,300px);background:#fff!important}
+  .manager-counts{grid-template-columns:1fr;gap:10px}
+  .manager-counts .card{display:flex;align-items:center;justify-content:space-between;padding:18px}
+  .manager-counts h3{margin:0}
+}

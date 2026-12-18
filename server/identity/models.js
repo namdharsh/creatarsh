@@ -43,7 +43,16 @@ Note.schema.path('text').validate(function () {
 const Audit = model('IdentityAudit', {
   actorId:oid, businessId:oid, targetId:oid, action:requiredText, area:requiredText, migrationId:String, changeId:oid
 }, [[{changeId:1},{unique:true,sparse:true}],[{businessId:1,createdAt:-1}],[{actorId:1,createdAt:-1}],[{area:1,createdAt:-1}]]);
-const models = {User,Session,Proof,Business,Member,Invite,Note,Audit};
+const Care=model('SupportCase',{
+  businessId:oid,ownerId:oid,kind:{type:String,enum:['support','export','retention'],required:true},
+  subject:requiredText,message:String,reply:String,revision:{type:Number,default:0},
+  status:{type:String,enum:['open','in_progress','resolved'],default:'open'},
+  resolvedAt:Date,redactedAt:Date,hold:{type:Boolean,default:false}
+},[[{businessId:1,_id:-1}],[{ownerId:1,_id:-1}],[{businessId:1,status:1,_id:-1}],[{ownerId:1,status:1,_id:-1}]]);
+Care.schema.pre('validate',function() {
+  if(Boolean(this.ownerId)===Boolean(this.businessId)) throw Error('Invalid support scope');
+});
+const models = {Care,User,Session,Proof,Business,Member,Invite,Note,Audit};
 async function prepare() {
   const hello = await mongoose.connection.db.admin().command({hello:1});
   if (!hello.setName && hello.msg !== 'isdbgrid') throw Error('Transactions required');

@@ -91,13 +91,21 @@ function loadConfig(env = process.env) {
       new Set(annualKeys).size!==3 || annualKeys.some(k=>paymentKeys.includes(k))))) {
     errors.push('Annual billing requires identity and independent non-production test credentials.');
   }
+  function bounded(name,fallback,min,max) {
+    const value=Number(env[name]??fallback);
+    if(!Number.isSafeInteger(value)||value<min||value>max) errors.push(name+' is outside its allowed range.');
+    return value;
+  }
+  const maxInflight=bounded('MAX_INFLIGHT',80,4,500);
+  const slowMs=bounded('SLOW_REQUEST_MS',1500,100,30000);
+  const logRequests=bounded('LOG_REQUESTS',0,0,1)===1;
   if (errors.length) {
     const error = new Error(`Invalid environment configuration: ${errors.join(' ')}`);
     error.name = 'ConfigurationError';
     error.statusCode = 500;
     throw error;
   }
-  return Object.freeze({ portalEnabled,operationsEnabled,annualEnabled,storefrontEnabled,mediaOrigin,identityEnabled, identityOrigin, legacyPreview: !identityEnabled && nodeEnv !== 'production' && env.LEGACY_PREVIEW === '1', nodeEnv, isProduction: nodeEnv === 'production', port, corsOrigins, mongoUri: env.MONGODB_URI || '' });
+  return Object.freeze({ maxInflight,slowMs,logRequests,portalEnabled,operationsEnabled,annualEnabled,storefrontEnabled,mediaOrigin,identityEnabled, identityOrigin, legacyPreview: !identityEnabled && nodeEnv !== 'production' && env.LEGACY_PREVIEW === '1', nodeEnv, isProduction: nodeEnv === 'production', port, corsOrigins, mongoUri: env.MONGODB_URI || '' });
 }
 
 module.exports = { loadConfig, parseCsv };

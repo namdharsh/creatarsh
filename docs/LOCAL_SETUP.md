@@ -32,6 +32,10 @@ The root .env and legacy server/.env locations are mutually exclusive. Process v
 
 Use the root install for development. For legacy API-only workflows use `npm --prefix server ci --ignore-scripts` then `npm --prefix server start`. A nested node_modules takes precedence for the server. Avoid mixing installs or refreshing only one lockfile. For a permission error on the npm cache, point npm_config_cache to a writable private directory outside the project.
 
+## Phase 6 checks
+
+Read [candidate setup](PHASE_6.md) and [stage rehearsal](OPERATIONS_RUNBOOK.md) before connecting a database. Both lockfiles use Mongoose 9.13.6. The legacy manager signs in again on reload. Do not configure retired gateway credentials. Standalone MongoDB only covers compatibility checks. Identity and support require the [replica set setup](PHASE_1_OPERATIONS.md). Use npm run test:care for a disposable integration and recovery drill with no manual seed data.
+
 ## Flutter clients
 
 The reference environment uses Flutter 3.50.3 stable and Dart 3.14.3. From each apps/*_flutter directory run the following commands.

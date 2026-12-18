@@ -18,14 +18,14 @@ function repository({business,user,tx}) {
     },
     configure(modules,version){
       return Settings.findOneAndUpdate({...scope,version},{$set:{modules},$inc:{version:1}},
-        {...options,new:true,upsert:version===0});
+        {...options,returnDocument:'after',upsert:version===0});
     },
     records:()=>Record.find(scope).sort({code:1}).session(tx).lean(),
     entries:()=>Entry.find(scope).sort({sequence:1}).session(tx).lean(),
     create:data=>insert(Record,{...data,actorId,revision:1}),
     async revise(record,data){
       const result=await Record.findOneAndUpdate({...scope,_id:record._id,revision:record.revision},
-        {$set:{...data,actorId},$inc:{revision:1}},{...options,new:true});
+        {$set:{...data,actorId},$inc:{revision:1}},{...options,returnDocument:'after'});
       return ensure(result,409,'STALE_RECORD');
     },
     post:data=>insert(Entry,{...data,actorId}),

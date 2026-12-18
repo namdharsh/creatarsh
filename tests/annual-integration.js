@@ -20,10 +20,12 @@ async function run(base,messages,mongoose) {
   await select(first);
   await api(b,undefined,403);
   await api(a+'/projects',undefined,403);
+  let unavailable=true;
   const links=[],payments=new Map(),real=global.fetch;
   global.fetch=async(url,options)=>{
     if(url.startsWith(base+'/')) return real(url,options);
     assert.ok(url.startsWith('https://api.razorpay.com/v1/'));
+    if(unavailable) throw Error('Offline test provider');
     assert.ok(options.headers.Authorization.startsWith('Basic '));
     const path=new URL(url).pathname;
     if(options.method==='POST') {
@@ -57,6 +59,13 @@ async function run(base,messages,mongoose) {
       await api(path+'/accept',{quoteId,agree:true});
       await staff('quote',{...data,version:2},409);
       await api(path+'/checkout',{quoteId,amount:1},400);
+      if(unavailable) {
+        const failed=await api(path+'/checkout',{quoteId},503);
+        assert.equal(failed.error.code,'GATEWAY_UNAVAILABLE');
+        await staff('implement',{},409);
+        unavailable=false;
+        console.log('PASS unreachable test gateway fails closed before retry');
+      }
       const order=await api(path+'/checkout',{quoteId});
       assert.equal((await api(path+'/checkout',{quoteId})).linkId,order.linkId);
       assert.equal(links.length,i+1);

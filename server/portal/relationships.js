@@ -19,7 +19,7 @@ async function invite(repo,body) {
   const raw=random();
   const link=await Link.findOneAndUpdate(key,{$set:{issuer:repo.user._id,epoch:contact.emailEpoch||0,
     grants,email:contact.email,digest:digest(raw),state:'pending',consent:false,expires:new Date(Date.now()+48*3600000)}},
-    {...repo.session,upsert:true,new:true});
+    {...repo.session,upsert:true,returnDocument:'after'});
   await repo.log('INVITE',link._id);
   return {businessId:repo.businessId,linkId:link._id,address:contact.email,raw};
 }

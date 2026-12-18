@@ -1,5 +1,5 @@
 'use strict';
-const {Note,audit}=require('./models');
+const {Note,User,audit}=require('./models');
 const {ensure,fields,id,text}=require('./validation');
 
 // The caller supplies an authorized context, never user-provided Mongo filters.
@@ -20,6 +20,8 @@ function notes({scope,tx,user,business}) {
     return Note.find(filter).sort({_id:-1}).limit(100).session(tx).lean();
   }
   async function create(body) {
+    if(!businessId) await User.updateOne({_id:user._id},{$inc:{revision:1}},{session:tx});
+    ensure(await Note.countDocuments(scope).session(tx)<500,429,'NOTE_LIMIT');
     const note=await new Note({...key,authorId:user._id,text:content(body)}).save({session:tx});
     await record('NOTE_CREATED',note._id);
     return note;
@@ -28,14 +30,14 @@ function notes({scope,tx,user,business}) {
     const filter={...scope,_id:id(noteId)};
     const property=commentId ? 'comments.$.text' : 'text';
     if (commentId) filter['comments._id']=id(commentId);
-    const note=await Note.findOneAndUpdate(filter,{$set:{[property]:content(body)}},{session:tx,new:true});
+    const note=await Note.findOneAndUpdate(filter,{$set:{[property]:content(body)}},{session:tx,returnDocument:'after'});
     ensure(note,404,'NOT_FOUND');
     await record(commentId?'COMMENT_UPDATED':'NOTE_UPDATED',note._id);
     return note;
   }
   async function comment(noteId,body) {
     const note=await Note.findOneAndUpdate({...scope,_id:id(noteId),'comments.99':{$exists:false}},
-      {$push:{comments:{authorId:user._id,text:content(body)}}},{session:tx,new:true});
+      {$push:{comments:{authorId:user._id,text:content(body)}}},{session:tx,returnDocument:'after'});
     ensure(note,404,'NOT_FOUND_OR_FULL');
     await record('COMMENT_CREATED',note._id);
     return note;

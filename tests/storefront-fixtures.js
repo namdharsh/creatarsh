@@ -7,8 +7,8 @@ async function account(base,messages,name,role) {
   const email=name+'@example.invalid';
   const password=randomBytes(20).toString('hex');
   let cookie='',csrf='';
-  async function api(path,body,expected=200,headers={}) {
-    const response=await fetch(base+'/api/v1'+path,{
+  async function api(path,body,expected=200,headers={},root='/api/v1') {
+    const response=await fetch(base+root+path,{
       method:body?'POST':'GET',headers:{cookie,origin:base,'content-type':'application/json','x-csrf-token':csrf,...headers},
       body:JSON.stringify(body)
     });

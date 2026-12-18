@@ -13,7 +13,7 @@
     "express": "^4.21.2",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.9.5",
+    "mongoose": "9.13.6",
     "nodemailer": "10.6.7"
   },
   "engines": {

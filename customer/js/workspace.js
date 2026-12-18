@@ -73,6 +73,13 @@
     WORKSPACE_MISMATCH:'Your workspace changed. Check the selection before continuing.',
     ACCESS_DENIED:'Your role does not allow this action.',
     NOT_FOUND:'That item is no longer available.',
+    CASE_LIMIT:'Request limit reached. Check existing requests before trying again.',
+    CASE_CHANGED:'This request changed. Reopen the queue to review it.',
+    RETENTION_BLOCKED:'This request cannot be cleared. Check its hold and preview again.',
+    INVITATION_LIMIT:'The business has reached its 100 pending invitation limit.',
+    WORKSPACE_LIMIT:'This account has reached its 50 workspace limit.',
+    REVISION_LIMIT:'Revision quota reached. Contact support to review the history.',
+    NOTE_LIMIT:'This workspace has reached its 500 note limit.',
     STEP_UP_REQUIRED:'Confirm your platform access by email first.'
   };
   function tell(message='',error=false) {
@@ -196,7 +203,8 @@
   }
   const operations=window.createOperations({api,post,esc,date,action,refresh,title,tell});
   const portal=window.createPortal({api,post,title,esc,date,action,refresh,tell});
-  const nav={relationships:'My businesses',studio:'Portal studio',desk:'Customer desk',customize:'Customization',operations:'Business operations',annual:'Annual plan',pipeline:'Implementation',dashboard:'Overview',notes:'Notes',create:'New business',team:'Team',audit:'Activity',security:'Sessions',platform:'Platform'};
+  const care=window.createCare({api,post,esc,title,action,date,refresh,tell});
+  const nav={care:'Support & data',queue:'Support queue',relationships:'My businesses',studio:'Portal studio',desk:'Customer desk',customize:'Customization',operations:'Business operations',annual:'Annual plan',pipeline:'Implementation',dashboard:'Overview',notes:'Notes',create:'New business',team:'Team',audit:'Activity',security:'Sessions',platform:'Platform'};
   function layout(content,keys) {
     const options=state.businesses.map(b=>`<option value="${b.id}" ${b.id===state.businessId?'selected':''}>${esc(b.name)} · ${b.role}</option>`);
     return `<div class="layout"><aside>
@@ -270,6 +278,8 @@
     if(state.operations&&business) keys.unshift('operations');
     if(state.annual&&business?.role==='owner') keys.push('annual');
     if(state.annual&&state.user.platformRole==='admin') keys.push('pipeline');
+    if(!business||business.role==='owner') keys.push('care');
+    if(state.user.platformRole==='admin') keys.push('queue');
     keys.push('security');
     if (state.user.platformRole==='admin') keys.push('platform');
     if (!keys.includes(page)) page=keys[0];
@@ -293,6 +303,8 @@
         `<div class="actions">${action(link,join?'Accept invitation':'Confirm access','')}${action('dismiss','Dismiss')}</div>`;
     } else if(['relationships','desk','studio','customize'].includes(page)) {
       content=await portal.view(page,scope);
+    } else if(page==='care'||page==='queue') {
+      content=await care.view(page,scope,business);
     } else if(page==='operations') {
       content=await operations.view(scope,business);
     } else if(page==='annual'||page==='pipeline') {
@@ -346,7 +358,7 @@
     await render(message);
   }
   async function select(id) {
-    portal.reset();
+    care.reset();portal.reset();
     await post('/workspaces/switch',{businessId:id||null});
     changes?.postMessage('workspace');
     before='';
@@ -357,6 +369,7 @@
     const task=form.dataset.task;
     const id=form.dataset.id;
     const data=Object.fromEntries(new FormData(form));
+    if(task.startsWith('care-')) return care.submit(task,id,data);
     if(task==='portal') {
       if(form.dataset.op!=='claim') return portal.submit(form);
       await post('/customer-links/claim',{token,consent:data.consent==='yes'});
@@ -399,13 +412,14 @@
     await refresh();
   }
   async function click(task,id,button) {
+    if(task.startsWith('care-')) return care.click(task,id);
     if(task.startsWith('portal-')) return portal.click(task.slice(7),id,button);
     if(task.startsWith('ops-')) return operations.click(task,id,button);
     if(task==='choose') return select(id);
     if (task==='logout') {
       await post('/auth/logout');
       targetBusiness='';
-      portal.reset();
+      care.reset();portal.reset();
       changes?.postMessage('account');
       page='login';
       before='';
@@ -478,7 +492,7 @@
     app.replaceChildren();
     location.reload();
   };
-  window.addEventListener('hashchange',()=>{if (location.hash) location.reload();});
+  window.addEventListener('hashchange',()=>{if (location.hash&&location.hash!=='#app') location.reload();});
   window.addEventListener('pageshow',e=>{if (e.persisted) location.reload();});
   run(()=>refresh());
 })();

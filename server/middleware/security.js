@@ -12,9 +12,19 @@ function createSecurityMiddleware(config) {
   const helmetMiddleware = helmet({
     crossOriginResourcePolicy: { policy: 'same-origin' },
     strictTransportSecurity: config.isProduction ? undefined : false,
-    contentSecurityPolicy: false, // Existing inline-script HTML relies on this; tighten after CSP audit.
+    contentSecurityPolicy: {useDefaults:false,directives:{
+      defaultSrc:["'none'"],scriptSrc:config.legacyPreview?["'self'","'unsafe-inline'"]:["'self'"],
+      styleSrc:["'self'","'unsafe-inline'",'https://fonts.googleapis.com'],
+      fontSrc:["'self'",'https://fonts.gstatic.com'],imgSrc:["'self'",'data:','blob:','https:'],
+      connectSrc:["'self'"],frameSrc:["'self'",'blob:'],manifestSrc:["'self'"],workerSrc:["'self'"],
+      baseUri:["'none'"],frameAncestors:["'none'"],objectSrc:["'none'"],formAction:["'self'"]
+    }},
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   });
-  return [helmetMiddleware, corsMiddleware];
+  return [helmetMiddleware, (req,res,next)=>{
+    res.set('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    if(/^\/(api|ready|health)(\/|$)/i.test(req.path)) res.set('Cache-Control','no-store');
+    next();
+  },corsMiddleware];
 }
 module.exports = { createSecurityMiddleware };

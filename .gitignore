@@ -38,3 +38,8 @@ android/.gradle/
 **/android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
 identity-map*.json
 platform-role*.json
+
+# Private operational evidence and drill outputs
+pilot-economics*.json
+pilot-evidence*/
+*.enc

@@ -79,7 +79,7 @@ Browser calls were reviewed manually, expanding modes and CMS keys. Dart request
 
 ## Phase 1 workspace
 
-34 additional workspace calls match with IDENTITY_ENABLED=1. This list is separate from the historical matrix below. Legacy preview and workspace mode cannot run together.
+45 additional workspace calls match with IDENTITY_ENABLED=1. This list is separate from the historical matrix below. Legacy preview and workspace mode cannot run together.
 
 | Caller | Method | API path | Result |
 |---|---|---|---|
@@ -117,6 +117,17 @@ Browser calls were reviewed manually, expanding modes and CMS keys. Dart request
 | `customer/js/workspace.js` | DELETE | `/api/v1/businesses/:businessId/notes/:id` | MATCH · member · write |
 | `customer/js/workspace.js` | POST | `/api/v1/businesses/:businessId/notes/:id/comments` | MATCH · member · write |
 | `customer/js/workspace.js` | GET | `/api/v1/businesses/:businessId/export` | MATCH · member · export |
+| `customer/js/care.js` | GET | `/api/v1/personal/care` | MATCH · personal owner |
+| `customer/js/care.js` | POST | `/api/v1/personal/care` | MATCH · personal owner |
+| `customer/js/care.js` | GET | `/api/v1/personal/care/export` | MATCH · personal owner |
+| `customer/js/care.js` | GET | `/api/v1/businesses/:businessId/care` | MATCH · selected owner |
+| `customer/js/care.js` | POST | `/api/v1/businesses/:businessId/care` | MATCH · selected owner |
+| `customer/js/care.js` | GET | `/api/v1/businesses/:businessId/care/export` | MATCH · selected owner |
+| `customer/js/care.js` | GET | `/api/v1/platform/reliability` | MATCH · platform admin + step-up |
+| `customer/js/care.js` | GET | `/api/v1/platform/care` | MATCH · platform admin + step-up |
+| `customer/js/care.js` | POST | `/api/v1/platform/care/:id` | MATCH · platform admin + step-up |
+| `customer/js/care.js` | GET | `/api/v1/platform/businesses/:businessId/care` | MATCH · platform admin + step-up |
+| `customer/js/care.js` | POST | `/api/v1/platform/businesses/:businessId/care/:id` | MATCH · platform admin + step-up |
 
 ## Corporate and legacy clients
 
@@ -232,35 +243,35 @@ Browser calls were reviewed manually, expanding modes and CMS keys. Dart request
 | `customer/tools/tools.js` | GET | `/api/public/tools` | MATCH · public |
 | `manager/js/manager.js` | POST | `/api/manager/login` | MATCH · public, throttled |
 | `manager/js/manager.js` | GET | `/api/manager/dashboard` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/workflow` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/customers` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/leads` | MATCH · manager |
-| `manager/js/manager.js` | PUT | `/api/manager/leads/:id` | MATCH · manager |
-| `manager/js/manager.js` | POST | `/api/manager/leads/:id/convert` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/projects` | MATCH · manager |
-| `manager/js/manager.js` | POST | `/api/manager/projects` | MATCH · manager |
-| `manager/js/manager.js` | PUT | `/api/manager/projects/:id` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/quotes` | MATCH · manager |
-| `manager/js/manager.js` | POST | `/api/manager/quotes` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/invoices` | MATCH · manager |
-| `manager/js/manager.js` | POST | `/api/manager/invoices` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/payments` | MATCH · manager |
-| `manager/js/manager.js` | POST | `/api/manager/payments` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/orders` | MATCH · manager |
-| `manager/js/manager.js` | PUT | `/api/manager/orders/:id` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/contracts/templates` | MATCH · manager |
-| `manager/js/manager.js` | PUT | `/api/manager/contracts/templates/:id` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/contracts` | MATCH · manager |
-| `manager/js/manager.js` | POST | `/api/manager/contracts` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/tickets` | MATCH · manager |
-| `manager/js/manager.js` | PUT | `/api/manager/tickets/:id` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/approvals` | MATCH · manager |
-| `manager/js/manager.js` | POST | `/api/manager/approvals` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/privacy/requests` | MATCH · manager |
-| `manager/js/manager.js` | PUT | `/api/manager/privacy/requests/:id` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/activity` | MATCH · manager |
-| `manager/js/manager.js` | GET | `/api/manager/documents` | MATCH · manager |
-| `manager/js/manager.js` | POST | `/api/manager/documents` | MATCH · manager |
+| `manager/js/manager.js` | GET | `/api/manager/workflow` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | GET | `/api/manager/customers` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | GET | `/api/manager/leads` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | PUT | `/api/manager/leads/:id` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | POST | `/api/manager/leads/:id/convert` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | GET | `/api/manager/projects` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | POST | `/api/manager/projects` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | PUT | `/api/manager/projects/:id` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | GET | `/api/manager/quotes` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | POST | `/api/manager/quotes` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | GET | `/api/manager/invoices` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | POST | `/api/manager/invoices` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | GET | `/api/manager/payments` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | POST | `/api/manager/payments` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | GET | `/api/manager/orders` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | PUT | `/api/manager/orders/:id` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | GET | `/api/manager/contracts/templates` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | PUT | `/api/manager/contracts/templates/:id` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | GET | `/api/manager/contracts` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | POST | `/api/manager/contracts` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | GET | `/api/manager/tickets` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | PUT | `/api/manager/tickets/:id` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | GET | `/api/manager/approvals` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | POST | `/api/manager/approvals` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | GET | `/api/manager/privacy/requests` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | PUT | `/api/manager/privacy/requests/:id` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | GET | `/api/manager/activity` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | GET | `/api/manager/documents` | MATCH · legacy admin + step-up |
+| `manager/js/manager.js` | POST | `/api/manager/documents` | MATCH · legacy admin + step-up |
 | `manager/js/manager.js` | GET | `/api/manager/catalogue` | MATCH · manager |
 | `manager/js/manager.js` | POST | `/api/manager/catalogue` | MATCH · manager |
 | `manager/js/manager.js` | PUT | `/api/manager/catalogue/:id` | MATCH · manager |

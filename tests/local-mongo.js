@@ -13,7 +13,8 @@ const { setTimeout: sleep } = require('node:timers/promises');
 const secret = () => randomBytes(32).toString('hex');
 const mongoose = createRequire(require.resolve('../server/server'))('mongoose');
 
-const phase5=process.argv.includes('--phase5');
+const phase6=process.argv.includes('--phase6');
+const phase5=phase6||process.argv.includes('--phase5');
 const phase4=phase5||process.argv.includes('--phase4');
 const phase3=phase4||process.argv.includes('--phase3');
 const phase2=process.argv.includes('--phase2');
@@ -48,7 +49,7 @@ async function run() {
       });
       timeout.unref();
     });
-    for (const key of Object.keys(process.env)) if (/^(PORTAL_|OPERATIONS_|ANNUAL_|STOREFRONT_|IDENTITY_|SMTP_|MONGODB_|MANAGER_|CUSTOMER_|CORS_|RAZORPAY_|PORT$)/.test(key)) delete process.env[key];
+    for (const key of Object.keys(process.env)) if (/^(MAX_INFLIGHT|SLOW_REQUEST_MS|LOG_REQUESTS|PORTAL_|OPERATIONS_|ANNUAL_|STOREFRONT_|IDENTITY_|SMTP_|MONGODB_|MANAGER_|CUSTOMER_|CORS_|RAZORPAY_|PORT$)/.test(key)) delete process.env[key];
     process.env.IDENTITY_ENABLED='0';
     const password = secret();
     Object.assign(process.env, {
@@ -96,6 +97,7 @@ async function run() {
         }
       });
     }
+    if(process.argv.includes('--stage')) {await require('./stage-drill').run(mongoose);return;}
     const app = require('../server/server');
     server = app.listen(httpPort,'127.0.0.1');
     await once(server,'listening');
@@ -118,7 +120,7 @@ async function run() {
       }
       await check('/ready',200);
       const browser=process.argv.includes('--browser');
-      const suite=phase5?(browser?'./portal-browser':'./portal-integration'):phase4?(browser?'./operations-browser':'./operations-integration'):phase3?(browser?'./annual-browser':'./annual-integration'):phase2?(browser?'./storefront-browser':'./storefront-integration'):(browser?'./workspace-browser':'./identity-integration');
+      const suite=phase6?(browser?'./care-browser':'./care-integration'):phase5?(browser?'./portal-browser':'./portal-integration'):phase4?(browser?'./operations-browser':'./operations-integration'):phase3?(browser?'./annual-browser':'./annual-integration'):phase2?(browser?'./storefront-browser':'./storefront-integration'):(browser?'./workspace-browser':'./identity-integration');
       await require(suite).run(base,messages,mongoose);
       return;
     }
@@ -133,6 +135,17 @@ async function run() {
     const {token: manager} = await check('/api/manager/login',200,{username:'demo-manager',password});
     assert.ok(customer && manager);
     await check('/api/customer/me',200,undefined,customer);
+    const {Customer:Client,Project,Invoice,Order}=mongoose.models;
+    const person=await Client.findOne({email:account.email});
+    const unrelated=new mongoose.Types.ObjectId();
+    const foreign=await Project.create({projectId:'different',name:'PRIVATE PROJECT',customer:unrelated});
+    await Invoice.create({invoiceId:'private-check',customer:person._id,project:foreign._id});
+    const rows=await check('/api/customer/invoices',200,undefined,customer);
+    assert.equal(rows[0].project,null);
+    await Order.create({orderId:'legacy-check',customer:person._id,amount:0,razorpaySignature:secret()});
+    const exportData=await check('/api/customer/profile/export',200,undefined,customer);
+    assert.equal(exportData.projects.length,0);
+    assert.ok(!JSON.stringify(exportData).match(/passwordHash|razorpaySignature/));
     await check('/api/manager/dashboard',200,undefined,manager);
     await check('/api/manager/me',401,undefined,customer);
     await check('/api/customer/me',401,undefined,manager);

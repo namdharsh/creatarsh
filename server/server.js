@@ -7,7 +7,8 @@ const { healthRoutes } = require('./middleware/health');
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const crypto = require('crypto');
+const {logger,requestLogger}=require('./lib/logger');
+const handled = fn => (req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 
 const app = express();
 const PORT = config.port;
@@ -16,17 +17,20 @@ const CUSTOMER_DIR = path.join(ROOT, 'customer');
 const MANAGER_DIR = path.join(ROOT, 'manager');
 const JWT_SECRET = process.env.MANAGER_JWT_SECRET;
 const CUSTOMER_JWT_SECRET = process.env.CUSTOMER_JWT_SECRET;
-const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID || '';
-const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
-const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
-const RAZORPAY_API = 'https://api.razorpay.com/v1';
+app.locals.monitor=require('./middleware/monitor').monitor(config);
+app.use(requestLogger);
 app.disable('x-powered-by');
 if (config.isProduction) app.set('trust proxy', 1);
 app.use(...createSecurityMiddleware(config));
-app.use('/api', (req, res, next) => {
-  res.set('Cache-Control', 'no-store');
+app.use(app.locals.monitor.handle);
+app.use('/api',(req,res,next)=>{
+  if(req.get('Content-Encoding')&&req.get('Content-Encoding')!=='identity')
+    return res.status(415).json({error:{code:'ENCODING_UNSUPPORTED'}});
   next();
 });
+app.use(['/api/customer','/api/manager','/api/public','/api/webhooks'],createRateLimiter({max:300}));
+app.use('/api/public/leads',createRateLimiter({max:20}));
+app.use('/api/customer/profile/export',createRateLimiter({max:6}));
 const limitAuth = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 30 });
 let identityReady = () => true;
 const legacyIdentity = config.identityEnabled ? require('./identity/legacy') : null;
@@ -38,8 +42,18 @@ if (config.identityEnabled) {
   if (!config.storefrontEnabled) app.get('/',(req,res)=>res.type('html').send(home));
   app.post('/api/customer/register', (req,res)=>res.status(410).json({message:'Register through /workspace.'}));
 }
-app.use(express.json({ limit: '8mb', verify: (req, res, buf) => { if (req.originalUrl === '/api/webhooks/razorpay') req.rawBody = Buffer.from(buf); } }));
-app.use(express.urlencoded({ extended: true, limit: '8mb' }));
+app.use(express.json({limit:'192kb',inflate:false}));
+app.use(express.urlencoded({extended:false,limit:'32kb',parameterLimit:100,inflate:false}));
+app.use('/api',(req,res,next)=>{
+  const content=!/^\/(?:manager|customer)\/(?:login|change-password|register)\/?$/i.test(req.path);
+  function valid(v,depth=0) {
+    if(depth>8) return false;
+    if(!v||typeof v!=='object') return !content||typeof v!=='string'||!/(?:<\s*[/!a-z]|(?:javascript|vbscript|data)\s*:)/i.test(v.replace(/[\x00-\x1f]/g,''));
+    return Object.entries(v).every(([key,value])=>!/[.$]|^(__proto__|constructor|prototype)$/.test(key)&&valid(value,depth+1));
+  }
+  if(Array.isArray(req.body)||!valid(req.body)) return res.status(400).json({message:'Invalid content.'});
+  next();
+});
 
 // The uploaded storefront can only be previewed locally, by explicit opt-in.
 if (config.legacyPreview) {
@@ -120,7 +134,13 @@ const testimonialSchema = new mongoose.Schema({ name: String, company: String, r
 const faqSchema = new mongoose.Schema({ question: String, answer: String, active: { type: Boolean, default: true }, order: { type: Number, default: 0 } }, { timestamps: true });
 const bannerSchema = new mongoose.Schema({ eyebrow: String, title: String, text: String, ctaText: String, ctaUrl: String, image: String, active: { type: Boolean, default: true }, order: { type: Number, default: 0 } }, { timestamps: true });
 const siteSchema = new mongoose.Schema({ key: { type: String, unique: true, default: 'main' }, heroTitle: String, heroText: String, heroEyebrow: String, heroCtaLabel: String, heroCtaUrl: String, productsTitle: String, productsText: String, valueIntro: String, ecosystemTitle: String, ecosystemText: String, capabilitiesTitle: String, capabilitiesText: String, roadmapTitle: String, roadmapText: String, principlesTitle: String, contactTitle: String, contactText: String, pricingTitle: String, pricingText: String, footerText: String, email: String, whatsapp: String, phone: String, instagram: String, linkedin: String, youtube: String, github: String, announcement: String, aboutText: String, logoUrl: String, divisions: [mongoose.Schema.Types.Mixed], products: [mongoose.Schema.Types.Mixed], capabilities: [mongoose.Schema.Types.Mixed], principles: [mongoose.Schema.Types.Mixed], theme: { type: mongoose.Schema.Types.Mixed, default: {} }, sectionVisibility: { type: mongoose.Schema.Types.Mixed, default: {} }, seo: { type: mongoose.Schema.Types.Mixed, default: {} }, navigation: [mongoose.Schema.Types.Mixed] }, { timestamps: true });
-const managerSchema = new mongoose.Schema({ username: { type: String, unique: true, lowercase: true, trim: true }, passwordHash: String, role: { type: String, default: 'manager' }, active: { type: Boolean, default: true }, lastLoginAt: Date }, { timestamps: true });
+const managerEventSchema = new mongoose.Schema({
+  actor: {type:mongoose.Schema.Types.ObjectId,required:true}, method:String, route:String,
+  requestId:String, createdAt:{type:Date,default:Date.now}
+},{strict:'throw'});
+managerEventSchema.index({actor:1,createdAt:-1});
+const ManagerEvent=mongoose.model('ManagerEvent',managerEventSchema);
+const managerSchema = new mongoose.Schema({ username: { type: String, unique: true, lowercase: true, trim: true }, sessionVersion:{type:Number,default:0}, passwordHash: String, role: { type: String, default: 'manager' }, active: { type: Boolean, default: true }, lastLoginAt: Date }, { timestamps: true });
 const contractTemplateSchema = new mongoose.Schema({ code:{type:String,unique:true,index:true}, name:{type:String,required:true}, category:String, priceLabel:String, description:String, scope:String, milestones:String, timeline:String, deliverables:[String], ip:String, support:String, acceptance:String, termination:String, active:{type:Boolean,default:true} },{timestamps:true});
 const contractSchema = new mongoose.Schema({ contractId:{type:String,unique:true,index:true}, template:{type:mongoose.Schema.Types.ObjectId,ref:'ContractTemplate'}, customer:{type:mongoose.Schema.Types.ObjectId,ref:'Customer'}, project:{type:mongoose.Schema.Types.ObjectId,ref:'Project'}, title:String, customerDetails:{name:String,email:String,phone:String,company:String,address:String}, scope:String, price:Number, priceLabel:String, milestones:String, timeline:String, deliverables:[String], ip:String, support:String, acceptance:String, termination:String, status:{type:String,enum:['DRAFT','SENT','ACCEPTED','REJECTED','TERMINATED'],default:'DRAFT'}, acceptedAt:Date, acceptedIp:String },{timestamps:true});
 const customerSchema = new mongoose.Schema({ name: { type: String, required: true, trim: true }, email: { type: String, required: true, unique: true, lowercase: true, trim: true }, phone: String, company: String, passwordHash: { type: String, required: true }, active: { type: Boolean, default: true }, lastLoginAt: Date }, { timestamps: true });
@@ -134,7 +154,7 @@ const notificationSchema = new mongoose.Schema({ recipientType: { type: String, 
 const ticketSchema = new mongoose.Schema({ ticketId:{type:String,unique:true,index:true}, customer:{type:mongoose.Schema.Types.ObjectId,ref:'Customer'}, subject:{type:String,required:true,trim:true}, category:{type:String,default:'GENERAL'}, priority:{type:String,default:'NORMAL'}, message:{type:String,required:true}, status:{type:String,default:'OPEN'}, messages:[{senderType:String,sender:mongoose.Schema.Types.ObjectId,message:String,createdAt:{type:Date,default:Date.now}}] },{timestamps:true});
 const consentSchema = new mongoose.Schema({ customer:{type:mongoose.Schema.Types.ObjectId,ref:'Customer'}, type:String, version:String, granted:Boolean, source:String, grantedAt:Date, withdrawnAt:Date, ip:String },{timestamps:true});
 const privacyRequestSchema = new mongoose.Schema({ requestId:{type:String,unique:true,index:true}, customer:{type:mongoose.Schema.Types.ObjectId,ref:'Customer'}, type:String, details:String, status:{type:String,default:'SUBMITTED'}, response:String, resolvedAt:Date },{timestamps:true});
-const orderSchema = new mongoose.Schema({ orderId:{type:String,unique:true,index:true}, customer:{type:mongoose.Schema.Types.ObjectId,ref:'Customer'}, productType:String, productCode:String, productName:String, packagePrice:Number, bookingAmount:Number, amount:{type:Number,required:true}, status:{type:String,default:'PENDING_PAYMENT'}, business:{type:String}, requirements:String, acceptedTermsVersion:String, privacyNoticeVersion:String, notes:String, razorpayOrderId:String, razorpayPaymentId:String, razorpaySignature:String },{timestamps:true});
+const orderSchema = new mongoose.Schema({ orderId:{type:String,unique:true,index:true}, customer:{type:mongoose.Schema.Types.ObjectId,ref:'Customer'}, productType:String, productCode:String, productName:String, packagePrice:Number, bookingAmount:Number, amount:{type:Number,required:true}, status:{type:String,default:'PENDING_PAYMENT'}, business:{type:String}, requirements:String, acceptedTermsVersion:String, privacyNoticeVersion:String, notes:String, razorpayOrderId:String, razorpayPaymentId:String, razorpaySignature:{type:String,select:false} },{timestamps:true});
 const approvalSchema = new mongoose.Schema({ project:{type:mongoose.Schema.Types.ObjectId,ref:'Project'}, customer:{type:mongoose.Schema.Types.ObjectId,ref:'Customer'}, type:String, title:String, version:String, status:{type:String,default:'PENDING'}, comment:String, actedAt:Date },{timestamps:true});
 const documentSchema = new mongoose.Schema({ documentId:{type:String,unique:true,index:true}, customer:{type:mongoose.Schema.Types.ObjectId,ref:'Customer'}, project:{type:mongoose.Schema.Types.ObjectId,ref:'Project'}, name:String, type:String, url:String, version:String, visibility:{type:String,default:'CUSTOMER'}, createdBy:String },{timestamps:true});
 const counterSchema = new mongoose.Schema({ key:{type:String,unique:true}, value:{type:Number,default:0} });
@@ -145,9 +165,11 @@ const Site = mongoose.model('Site', siteSchema); const ServicePackage = mongoose
 const Counter = mongoose.model('Counter', counterSchema); const Lead = mongoose.model('Lead', leadSchema); const ContractTemplate = mongoose.model('ContractTemplate', contractTemplateSchema); const Contract = mongoose.model('Contract', contractSchema); const Project = mongoose.model('Project', projectSchema); const Quote = mongoose.model('Quote', quoteSchema); const Invoice = mongoose.model('Invoice', invoiceSchema); const Payment = mongoose.model('Payment', paymentSchema); const Notification = mongoose.model('Notification', notificationSchema); const Ticket = mongoose.model('Ticket', ticketSchema); const Consent = mongoose.model('Consent', consentSchema); const PrivacyRequest = mongoose.model('PrivacyRequest', privacyRequestSchema); const Order = mongoose.model('Order', orderSchema); const Approval = mongoose.model('Approval', approvalSchema); const Document = mongoose.model('Document', documentSchema);
 
 let dbReady = false;
-mongoose.connection.on('connected', () => { dbReady = true; console.log('MongoDB connected'); });
-mongoose.connection.on('disconnected', () => { dbReady = false; console.warn('MongoDB disconnected'); });
+mongoose.connection.on('connected', () => { dbReady=true; logger.info('database_connected'); });
+mongoose.connection.on('disconnected', () => { dbReady=false; app.locals.monitor.alert('database_disconnected',{area:'health'}); });
+mongoose.connection.on('error',()=>app.locals.monitor.alert('database_error',{area:'health'}));
 mongoose.connection.on('connected', async () => {
+  if(config.isProduction) return;
   try {
     await Service.updateOne(
       { slug: 'resume-studio' },
@@ -169,11 +191,11 @@ mongoose.connection.on('connected', async () => {
       { upsert: true }
     );
   } catch (error) {
-    console.error('Digital tools seed failed.');
+    logger.error('tool_seed_failed');
   }
 });
 if (config.mongoUri) {
-  mongoose.connect(config.mongoUri).catch(err => console.error('MongoDB connection failed.'));
+  mongoose.connect(config.mongoUri,{maxPoolSize:25,waitQueueTimeoutMS:3000,serverSelectionTimeoutMS:5000}).catch(err => app.locals.monitor.alert('database_error',{area:'health'}));
 } else if (require.main === module) console.warn('MONGODB_URI is not configured. Database features will be unavailable.');
 
 // ---------- Utilities ----------
@@ -187,21 +209,58 @@ function cleanToolPath(value) {
 function slugify(v) { return String(v || '').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
 function cleanPackages(v) { return Array.isArray(v) ? v.map(x => ({ name:String(x?.name||'').trim(), price:String(x?.price||'').trim(), description:String(x?.description||'').trim(), features:cleanArray(x?.features), popular:!!x?.popular })).filter(x=>x.name) : []; }
 function id(prefix) { return `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`; }
-async function ticketId(){const c=await Counter.findOneAndUpdate({key:'support-ticket'},{$inc:{value:1}},{upsert:true,new:true,setDefaultsOnInsert:true});return `CR-TKT-${String(c.value).padStart(4,'0')}`;}
+async function ticketId(){const c=await Counter.findOneAndUpdate({key:'support-ticket'},{$inc:{value:1}},{upsert:true,returnDocument:'after',setDefaultsOnInsert:true});return `CR-TKT-${String(c.value).padStart(4,'0')}`;}
 function tokenFrom(req) { const h = req.headers.authorization || ''; return h.startsWith('Bearer ') ? h.slice(7).trim() : null; }
-function signManager(m) { return jwt.sign({ sub: String(m._id), username: m.username, role: m.role || 'manager', type: 'manager' }, JWT_SECRET, { expiresIn: process.env.MANAGER_JWT_EXPIRES || '12h' }); }
+function signManager(m) { return jwt.sign({ sub: String(m._id), username: m.username, role: m.role || 'manager', type: 'manager', version:m.sessionVersion||0 }, JWT_SECRET, { expiresIn: process.env.MANAGER_JWT_EXPIRES || '12h' }); }
 function signCustomer(c) { return jwt.sign({ sub: String(c._id), email: c.email, type: 'customer' }, CUSTOMER_JWT_SECRET, { expiresIn: process.env.CUSTOMER_JWT_EXPIRES || '7d' }); }
-function verifyToken(req, type) { const token = tokenFrom(req); if (!token) throw new Error('NO_TOKEN'); const secret = type === 'manager' ? JWT_SECRET : CUSTOMER_JWT_SECRET; const payload = jwt.verify(token, secret); if (payload.type !== type) throw new Error('WRONG_TYPE'); return payload; }
+function verifyToken(req, type) { const token = tokenFrom(req); if (!token) throw new Error('NO_TOKEN'); const secret = type === 'manager' ? JWT_SECRET : CUSTOMER_JWT_SECRET; const payload = jwt.verify(token, secret,{algorithms:['HS256']}); if (payload.type !== type) throw new Error('WRONG_TYPE'); return payload; }
 async function requireManager(req, res, next) {
   try {
     req.auth = verifyToken(req, 'manager');
     if (!dbReady) return res.status(503).json({ message: 'Account verification unavailable.' });
-    const manager = await Manager.findById(req.auth.sub).where({ active: true }).select('active username role').lean();
+    const manager = await Manager.findById(req.auth.sub).where({ active: true }).select('active username role sessionVersion').lean();
     if (!manager || manager.active === false) throw new Error('MANAGER_DISABLED');
+    if(req.auth.version!==(manager.sessionVersion||0)||req.auth.role!==manager.role) throw Error();
     req.auth.role = manager.role;
     req.auth.username = manager.username;
+    if(!['manager','admin','superadmin'].includes(manager.role)) throw Error();
+    if(!['GET','HEAD'].includes(req.method)&&!req.path.endsWith('/change-password')&&
+      !(req.auth.iat*1000>Date.now()-900000)) return res.status(403).json({message:'Please sign in again before making changes.'});
+    // Record authorized attempts without business payloads, URL IDs or query strings.
+    if(!['GET','HEAD'].includes(req.method)&&!req.route.stack.some(layer=>layer.name==='requireAdmin')) {
+      try {
+        await ManagerEvent.create({actor:manager._id,method:req.method,route:req.route.path,requestId:req.requestId});
+      } catch {return res.status(503).json({message:'Audit unavailable.'});}
+    }
   } catch {
     return res.status(401).json({ message: 'Manager session expired. Please sign in again.', code: 'AUTH_REQUIRED' });
+  }
+  next();
+}
+function requireAdmin(req,res,next) {
+  requireManager(req,res,()=>authorizeAdmin(req,res,next).catch(next));
+}
+async function authorizeAdmin(req,res,next) {
+  if(!['admin','superadmin'].includes(req.auth.role)||!(req.auth.iat*1000>Date.now()-900000))
+    return res.status(403).json({message:'Recent administrator sign-in required.'});
+  if(config.identityEnabled) {
+    const {authenticate,cookies}=require('./identity/sessions');
+    const {atomic,audit}=require('./identity/models');
+    try {
+      cookies(config).protect(req,res,()=>{});
+      await atomic(async tx=>{
+        const {user,session}=await authenticate(req,tx);
+        if(user.platformRole!=='admin'||String(user.managerId)!==req.auth.sub||!(session.elevatedUntil>Date.now())) throw Error();
+        await audit(tx,'LEGACY_ADMIN_ACCESS',user._id,{area:'platform',targetId:req.auth.sub});
+      });
+    } catch {return res.status(403).json({message:'Linked platform verification required.'});}
+  } else return res.status(403).json({message:'Platform verification required.'});
+  await ManagerEvent.create({actor:req.auth.sub,method:req.method,route:req.route.path,requestId:req.requestId});
+  const {customer,project}=req.body||{};
+  if(customer||project) {
+    if(!mongoose.isObjectIdOrHexString(customer)||!await Customer.exists({_id:customer,active:true})||
+      (project&&(!mongoose.isObjectIdOrHexString(project)||!await Project.exists({_id:project,customer}))))
+      return res.status(400).json({message:'Invalid customer or project.'});
   }
   next();
 }
@@ -259,12 +318,13 @@ async function seed() {
   ]);
 
 }
-mongoose.connection.once('connected', () => { seed().then(async () => { await ServicePackage.updateMany({ bookingAmount: { $exists: false } }, { $set: { bookingAmount: 499 } }); }).catch(err => console.error('Seed/migration failed.')); });
+if (!config.isProduction) mongoose.connection.once('connected',()=>seed().catch(()=>logger.error('seed_failed')));
 
 // ---------- Public API ----------
-healthRoutes(app, { isDatabaseReady: () => dbReady && identityReady() });
+healthRoutes(app,{isDatabaseReady:()=>dbReady&&identityReady()&&mongoose.connection.readyState===1,
+  probe:()=>mongoose.connection.db.command({ping:1},{timeoutMS:1200})});
 app.get('/api/health', (req, res) => res.json({ ok: true, database: dbReady, service: 'creatarsh-api' }));
-app.get('/api/public/tools', async (req, res) => {
+app.get('/api/public/tools', handled(async (req, res) => {
   if (!dbReady) return res.status(503).json({ message: 'Digital tools are temporarily unavailable because the database is not connected.' });
   try {
     const items = await Service.find({ active: true, isDigitalTool: true }).sort({ order: 1, createdAt: -1 }).lean();
@@ -284,14 +344,14 @@ app.get('/api/public/tools', async (req, res) => {
   } catch (e) {
     res.status(503).json({ message: 'Digital tools are temporarily unavailable.' });
   }
-});
+}));
 
-app.get('/api/public/payment-config', (req,res)=>res.json({provider:'razorpay',enabled:Boolean(RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET),keyId:RAZORPAY_KEY_ID||null,currency:'INR'}));
+app.get('/api/public/payment-config',(req,res)=>res.json({provider:'razorpay',enabled:false,keyId:null,currency:'INR'}));
 
-app.get('/api/public/pricing', async (req,res) => { if (!dbReady) return res.status(503).json({message:'Pricing is temporarily unavailable because the database is not connected.'}); try { const packages=await ServicePackage.find({active:true}).sort({order:1}); res.json({version:'2026-10',currency:'INR',packages}); } catch(e){ res.status(503).json({message:'Pricing is temporarily unavailable.'}); } });
+app.get('/api/public/pricing', handled(async (req,res) => { if (!dbReady) return res.status(503).json({message:'Pricing is temporarily unavailable because the database is not connected.'}); try { const packages=await ServicePackage.find({active:true}).sort({order:1}); res.json({version:'2026-10',currency:'INR',packages}); } catch(e){ res.status(503).json({message:'Pricing is temporarily unavailable.'}); } }));
 
-app.post('/api/public/orders', async (req,res) => res.status(410).json({message:'Please sign in and use the package booking flow.'}));
-app.post('/api/customer/bookings', requireCustomer, async (req,res) => {
+app.post('/api/public/orders', handled(async (req,res) => res.status(410).json({message:'Please sign in and use the package booking flow.'})));
+app.post('/api/customer/bookings', requireCustomer, handled(async (req,res) => {
   if (!dbReady) return res.status(503).json({message:'Booking is temporarily unavailable because the database is not connected.'});
   const b=req.body||{};
   if (!b.productCode || !b.terms || !b.privacy || !String(b.requirements||'').trim()) return res.status(400).json({message:'Package, requirements, Terms acceptance and Privacy acknowledgement are required.'});
@@ -320,10 +380,10 @@ app.post('/api/customer/bookings', requireCustomer, async (req,res) => {
     });
     await Notification.create({recipientType:'customer',recipient:c._id,title:'Booking enquiry received',message:`Your ${product.name} enquiry ${lead.enquiryId} has been received. Creatarsh will contact you to discuss scope, quotation, timeline and next steps.`,link:'/account'});
     res.status(201).json({ok:true,orderId:o.orderId,order:o,package:{code:product.code,name:product.name,price:Number(product.price||0)},enquiry:lead});
-  } catch(e) { console.error('Booking error.'); res.status(400).json({message:'Could not create booking enquiry.'}); }
-});
+  } catch(e) { logger.error('booking_failed',{requestId:req.requestId}); res.status(400).json({message:'Could not create booking enquiry.'}); }
+}));
 
-app.get('/api/public/portfolio/:slug', async (req, res) => {
+app.get('/api/public/portfolio/:slug', handled(async (req, res) => {
   if (!dbReady) return res.status(503).json({ message: 'Website content is temporarily unavailable because the database is not connected.' });
   try {
     const slug = String(req.params.slug || '').toLowerCase().trim();
@@ -332,9 +392,9 @@ app.get('/api/public/portfolio/:slug', async (req, res) => {
     if (!match) return res.status(404).json({ message: 'Portfolio project not found.' });
     res.json({ project: match, related: items.filter(x => String(x._id) !== String(match._id)).slice(0, 3) });
   } catch (e) { res.status(503).json({ message: 'Website content is temporarily unavailable.' }); }
-});
+}));
 
-app.get('/api/public/content', async (req, res) => {
+app.get('/api/public/content', handled(async (req, res) => {
   if (!dbReady) return res.status(503).json({ message: 'Website content is temporarily unavailable.' });
   try {
     const [services, portfolio, testimonials, faqs, banners, site] = await Promise.all([
@@ -343,204 +403,165 @@ app.get('/api/public/content', async (req, res) => {
     ]);
     res.json({ services, portfolio, testimonials, faqs, banners, site });
   } catch (e) { res.status(503).json({ message: 'Website content is temporarily unavailable.' }); }
-});
-app.post('/api/public/leads', async (req, res) => {
+}));
+app.post('/api/public/leads', handled(async (req, res) => {
   if (!dbReady) return res.status(503).json({ message: 'Project enquiry is temporarily unavailable. Please try again shortly.' });
   try {
-    const b = req.body || {}; if (!b.name || !b.email || !b.requirements) return res.status(400).json({ message: 'Name, email and project requirements are required.' });
+    const b = req.body || {}; if (['name','email','requirements'].some(k=>typeof b[k]!=='string'||!b[k].trim())||b.name.length>80||b.email.length>254||b.requirements.length>4000||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email)) return res.status(400).json({ message: 'Name, email and project requirements are required.' });
     let customer = null;
     try {
       const p = verifyToken(req, 'customer');
-      if (!legacyIdentity || (identityReady() && !await legacyIdentity.retired(p.sub))) customer = p.sub;
+      if ((!legacyIdentity || (identityReady() && !await legacyIdentity.retired(p.sub))) &&
+          await Customer.exists({_id:p.sub,active:true,email:b.email.trim().toLowerCase()})) customer = p.sub;
     } catch (_) {}
     const lead = await Lead.create({ enquiryId: id('CR'), name: String(b.name).trim(), company: b.company, email: String(b.email).trim().toLowerCase(), whatsapp: b.whatsapp, projectType: b.projectType, budget: b.budget, deadline: b.deadline, referenceUrl: b.referenceUrl, requirements: b.requirements, customer });
     res.status(201).json({ message: 'Project brief received.', enquiryId: lead.enquiryId });
   } catch (e) { res.status(400).json({ message: 'Could not create enquiry.' }); }
-});
+}));
 
 // ---------- Auth ----------
-app.post('/api/manager/login', limitAuth, async (req, res) => {
+app.post('/api/manager/login', limitAuth, handled(async (req, res) => {
   const username = String(req.body.username || '').trim().toLowerCase();
   const password = String(req.body.password || '');
-  if (!username || !password) return res.status(400).json({ message: 'Username and password are required.' });
+  if (!username || !password || username.length>100 || Buffer.byteLength(password)>72) return res.status(400).json({ message: 'Username and password are required.' });
   try {
     if (!dbReady) return res.status(503).json({ message: 'Database is not connected. Please configure MONGODB_URI.' });
     let manager = await Manager.findOne({ username, active: true });
-    if (!manager && process.env.MANAGER_INITIAL_USERNAME && process.env.MANAGER_INITIAL_PASSWORD && username === process.env.MANAGER_INITIAL_USERNAME.toLowerCase() && password === process.env.MANAGER_INITIAL_PASSWORD) {
-      manager = await Manager.create({ username, passwordHash: await bcrypt.hash(password, 12), role: 'manager' });
-    }
     if (!manager || !(await bcrypt.compare(password, manager.passwordHash))) return res.status(401).json({ message: 'Invalid manager credentials.' });
     manager.lastLoginAt = new Date();
     await manager.save();
     res.json({ token: signManager(manager), manager: { username: manager.username, role: manager.role } });
-  } catch (e) { console.error('Manager login failed.'); res.status(500).json({ message: 'Manager login failed.' }); }
-});
-app.get('/api/manager/me', requireManager, async (req, res) => res.json({ manager: { username: req.auth.username, role: req.auth.role } }));
-app.post('/api/manager/change-password', requireManager, async (req, res) => {
+  } catch (e) { logger.error('manager_login_failed',{requestId:req.requestId}); res.status(500).json({ message: 'Manager login failed.' }); }
+}));
+app.get('/api/manager/me', requireManager, handled(async (req, res) => res.json({ manager: { username: req.auth.username, role: req.auth.role } })));
+app.post('/api/manager/change-password', requireManager, handled(async (req, res) => {
   if (!dbReady) return res.status(503).json({ message: 'Database is not connected.' });
-  const current = String(req.body.currentPassword || ''), next = String(req.body.newPassword || ''); if (next.length < 8) return res.status(400).json({ message: 'New password must be at least 8 characters.' });
-  const m = await Manager.findById(req.auth.sub); if (!m || !(await bcrypt.compare(current, m.passwordHash))) return res.status(401).json({ message: 'Current password is incorrect.' }); m.passwordHash = await bcrypt.hash(next, 12); await m.save(); res.json({ message: 'Password updated.' });
-});
-app.post('/api/customer/register', limitAuth, async (req, res) => {
+  const current = String(req.body.currentPassword || ''), next = String(req.body.newPassword || ''); if (next.trim().length < 12 || Buffer.byteLength(next)>72 || Buffer.byteLength(current)>72) return res.status(400).json({ message: 'New password must be 12 to 72 bytes.' });
+  const m = await Manager.findById(req.auth.sub); if (!m || !(await bcrypt.compare(current, m.passwordHash))) return res.status(401).json({ message: 'Current password is incorrect.' }); const updated=await Manager.updateOne({_id:m._id,active:true,passwordHash:m.passwordHash},{$set:{passwordHash:await bcrypt.hash(next,12)},$inc:{sessionVersion:1}});
+  if(updated.modifiedCount!==1) return res.status(409).json({message:'Sign in again.'});
+  res.json({ message: 'Password updated.' });
+}));
+app.post('/api/customer/register', limitAuth, handled(async (req, res) => {
   if (!dbReady) return res.status(503).json({ message: 'Customer registration is temporarily unavailable.' });
   const name = String(req.body.name || '').trim(), email = String(req.body.email || '').trim().toLowerCase(), password = String(req.body.password || '');
-  if (!name || !email || password.length < 8) return res.status(400).json({ message: 'Name, valid email and a password of at least 8 characters are required.' });
+  if (!name || name.length>100 || email.length>254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.trim().length < 12 || Buffer.byteLength(password)>72) return res.status(400).json({ message: 'Name, valid email and a password of at least 12 characters are required.' });
   try { if (await Customer.findOne({ email })) return res.status(409).json({ message: 'An account with this email already exists.' }); const c = await Customer.create({ name, email, phone: req.body.phone, company: req.body.company, passwordHash: await bcrypt.hash(password, 12), lastLoginAt: new Date() }); const authToken=signCustomer(c); res.status(201).json({ token: authToken, accessToken: authToken, customer: { id: c._id, name: c.name, email: c.email, phone: c.phone, company: c.company }, user: { id: c._id, name: c.name, email: c.email, phone: c.phone, company: c.company } }); } catch (e) { res.status(400).json({ message: 'Could not create customer account.' }); }
-});
-app.post('/api/customer/login', limitAuth, async (req, res) => {
+}));
+app.post('/api/customer/login', limitAuth, handled(async (req, res) => {
   if (!dbReady) return res.status(503).json({ message: 'Customer login is temporarily unavailable. Please try again shortly.' });
   const email = String(req.body.email || '').trim().toLowerCase(), password = String(req.body.password || '');
+  if(!email||email.length>254||!password||Buffer.byteLength(password)>72) return res.status(401).json({message:'Invalid email or password.'});
   try { const c = await Customer.findOne({ email, active: true }); if (!c || (legacyIdentity && (!identityReady() || await legacyIdentity.retired(c._id))) || !(await bcrypt.compare(password, c.passwordHash))) return res.status(401).json({ message: 'Invalid email or password.' }); c.lastLoginAt = new Date(); await c.save(); const authToken=signCustomer(c); res.json({ token: authToken, accessToken: authToken, customer: { id: c._id, name: c.name, email: c.email, phone: c.phone, company: c.company }, user: { id: c._id, name: c.name, email: c.email, phone: c.phone, company: c.company } }); } catch (e) { res.status(500).json({ message: 'Customer login failed.' }); }
-});
-app.get('/api/customer/me', requireCustomer, async (req, res) => { const c = await Customer.findById(req.auth.sub).select('-passwordHash'); if (!c) return res.status(404).json({ message: 'Customer not found.' }); res.json({ customer: c }); });
-app.put('/api/customer/me', requireCustomer, async (req, res) => { const c = await Customer.findByIdAndUpdate(req.auth.sub, { $set: { name: req.body.name, phone: req.body.phone, company: req.body.company } }, { new: true }).select('-passwordHash'); res.json({ customer: c }); });
+}));
+app.get('/api/customer/me', requireCustomer, handled(async (req, res) => { const c = await Customer.findById(req.auth.sub).select('-passwordHash'); if (!c) return res.status(404).json({ message: 'Customer not found.' }); res.json({ customer: c }); }));
+app.put('/api/customer/me', requireCustomer, handled(async (req, res) => { const c = await Customer.findByIdAndUpdate(req.auth.sub, { $set: { name: req.body.name, phone: req.body.phone, company: req.body.company } }, { returnDocument:'after' }).select('-passwordHash'); res.json({ customer: c }); }));
 
 // ---------- Customer portal ----------
-app.get('/api/customer/projects', requireCustomer, async (req, res) => res.json(await Project.find({ customer: req.auth.sub }).sort({ createdAt: -1 })));
-app.get('/api/customer/quotes', requireCustomer, async (req, res) => res.json(await Quote.find({ customer: req.auth.sub }).populate('project', 'name').sort({ createdAt: -1 })));
-app.get('/api/customer/invoices', requireCustomer, async (req, res) => res.json(await Invoice.find({ customer: req.auth.sub }).populate('project', 'name').sort({ createdAt: -1 })));
-app.get('/api/customer/payments', requireCustomer, async (req, res) => res.json(await Payment.find({ customer: req.auth.sub }).populate('project', 'name').sort({ createdAt: -1 })));
-app.get('/api/customer/notifications', requireCustomer, async (req, res) => res.json(await Notification.find({ recipientType: 'customer', recipient: req.auth.sub }).sort({ createdAt: -1 }).limit(30)));
-app.post('/api/customer/notifications/:id/read', requireCustomer, async (req, res) => { await Notification.updateOne({ _id: req.params.id, recipientType: 'customer', recipient: req.auth.sub }, { read: true }); res.json({ ok: true }); });
+app.get('/api/customer/projects', requireCustomer, handled(async (req, res) => res.json(await Project.find({ customer: req.auth.sub }).sort({ createdAt: -1 }))));
+app.get('/api/customer/quotes', requireCustomer, handled(async (req, res) => res.json(await Quote.find({ customer: req.auth.sub }).populate({path:'project',select:'name',match:{customer:req.auth.sub}}).sort({ createdAt: -1 }))));
+app.get('/api/customer/invoices', requireCustomer, handled(async (req, res) => res.json(await Invoice.find({ customer: req.auth.sub }).populate({path:'project',select:'name',match:{customer:req.auth.sub}}).sort({ createdAt: -1 }))));
+app.get('/api/customer/payments', requireCustomer, handled(async (req, res) => res.json(await Payment.find({ customer: req.auth.sub }).populate({path:'project',select:'name',match:{customer:req.auth.sub}}).sort({ createdAt: -1 }))));
+app.get('/api/customer/notifications', requireCustomer, handled(async (req, res) => res.json(await Notification.find({ recipientType: 'customer', recipient: req.auth.sub }).sort({ createdAt: -1 }).limit(30))));
+app.post('/api/customer/notifications/:id/read', requireCustomer, handled(async (req, res) => { await Notification.updateOne({ _id: req.params.id, recipientType: 'customer', recipient: req.auth.sub }, { read: true }); res.json({ ok: true }); }));
 
 // ---------- Customer contracts & verified payments ----------
-app.get('/api/customer/contracts',requireCustomer,async(req,res)=>res.json(await Contract.find({customer:req.auth.sub}).populate('project','name projectId').sort({createdAt:-1})));
-app.post('/api/customer/contracts/:id/accept',requireCustomer,async(req,res)=>{const c=await Contract.findOne({_id:req.params.id,customer:req.auth.sub});if(!c)return res.status(404).json({message:'Contract not found.'});if(c.status!=='SENT')return res.status(400).json({message:'This contract is not awaiting acceptance.'});c.status='ACCEPTED';c.acceptedAt=new Date();c.acceptedIp=req.ip;c.save();await Notification.create({recipientType:'customer',recipient:c.customer,title:'Contract accepted',message:`${c.title} has been accepted.`,link:'/account'});res.json(c);});
-app.post('/api/customer/payments/razorpay/order',requireCustomer,async(req,res)=>{
-  if(!dbReady)return res.status(503).json({message:'Checkout is temporarily unavailable because the database is not connected.'});
-  if(!RAZORPAY_KEY_ID||!RAZORPAY_KEY_SECRET)return res.status(503).json({message:'Online checkout is not configured yet. You can still send your project brief.'});
-  const b=req.body||{};
-  if(!b.productCode||!String(b.requirements||'').trim()||!b.terms||!b.privacy)return res.status(400).json({message:'Package, project requirements, Terms acceptance and Privacy acknowledgement are required.'});
-  const product=await ServicePackage.findOne({code:String(b.productCode),active:true});
-  if(!product)return res.status(400).json({message:'This package is no longer available.'});
-  if(product.billingType==='MONTHLY')return res.status(400).json({message:'Monthly care plans require manual activation and billing confirmation. Please send your project brief instead.'});
-  const amount=Math.round(Number(product.bookingAmount||product.price||0));
-  if(!Number.isFinite(amount)||amount<1||amount>Number(product.price||amount))return res.status(400).json({message:'This package has an invalid booking amount. Please contact Creatarsh.'});
-  try{
-    const localOrderId=id('ORD');
-    const response=await fetch(`${RAZORPAY_API}/orders`,{method:'POST',headers:{'Authorization':'Basic '+Buffer.from(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`).toString('base64'),'Content-Type':'application/json'},body:JSON.stringify({amount:amount*100,currency:'INR',receipt:localOrderId,notes:{productCode:product.code,customerId:String(req.auth.sub)}})});
-    const gateway=await response.json().catch(()=>({}));
-    if(!response.ok||!gateway.id)return res.status(502).json({message:'Payment provider could not create checkout. Please try again or contact us.'});
-    const customerDoc=await Customer.findById(req.auth.sub);
-    if(!customerDoc||!customerDoc.active)return res.status(401).json({message:'Customer account is unavailable.'});
-    const order=await Order.create({orderId:localOrderId,customer:customerDoc._id,productType:'SERVICE',productCode:product.code,productName:product.name,packagePrice:Number(product.price||0),bookingAmount:amount,amount,status:'PENDING_PAYMENT',business:String(b.company||customerDoc.company||'').trim(),requirements:String(b.requirements).trim(),acceptedTermsVersion:b.termsVersion||'2026-10',privacyNoticeVersion:b.privacyVersion||'2026-10',notes:'Booking payment collected through Razorpay checkout.',razorpayOrderId:gateway.id});
-    res.json({keyId:RAZORPAY_KEY_ID,orderId:gateway.id,localOrderId:order.orderId,amount:gateway.amount,currency:gateway.currency||'INR',name:'Creatarsh',description:`${product.name} — booking payment`,prefill:{name:customerDoc.name||'',email:customerDoc.email||'',contact:customerDoc.phone||''}});
-  }catch(e){console.error('Razorpay order creation failed.');res.status(502).json({message:'Could not start checkout. Please try again or request a quote.'});}
-});
-app.post('/api/customer/payments/razorpay/verify',requireCustomer,async(req,res)=>{
-  if(!dbReady||!RAZORPAY_KEY_SECRET)return res.status(503).json({message:'Payment verification is temporarily unavailable.'});
-  const b=req.body||{};
-  const orderId=String(b.razorpay_order_id||''),paymentId=String(b.razorpay_payment_id||''),signature=String(b.razorpay_signature||''),localOrderId=String(b.localOrderId||'');
-  if(!orderId||!paymentId||!signature||!localOrderId)return res.status(400).json({message:'Payment verification details are incomplete.'});
-  const order=await Order.findOne({orderId:localOrderId,razorpayOrderId:orderId,customer:req.auth.sub});
-  if(!order)return res.status(404).json({message:'Order not found for this account.'});
-  const expected=crypto.createHmac('sha256',RAZORPAY_KEY_SECRET).update(`${orderId}|${paymentId}`).digest('hex');
-  const supplied=Buffer.from(signature,'hex'),wanted=Buffer.from(expected,'hex');
-  if(supplied.length!==wanted.length||!crypto.timingSafeEqual(supplied,wanted))return res.status(400).json({message:'Payment signature could not be verified.'});
-  try{
-    const response=await fetch(`${RAZORPAY_API}/payments/${encodeURIComponent(paymentId)}`,{headers:{'Authorization':'Basic '+Buffer.from(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`).toString('base64')}});
-    const payment=await response.json().catch(()=>({}));
-    if(!response.ok||payment.order_id!==orderId||Number(payment.amount)!==Number(order.amount)*100)return res.status(400).json({message:'Payment details do not match this order.'});
-    if(payment.status!=='captured')return res.status(409).json({message:'Payment is not captured yet. If money was deducted, please contact support with payment ID '+paymentId+'.'});
-    order.status=Number(order.amount)<Number(order.packagePrice)?'PARTIALLY_PAID':'PAID';order.razorpayPaymentId=paymentId;order.razorpaySignature=signature;order.notes='Booking payment verified and captured through Razorpay.';await order.save();
-    await Payment.updateOne({transactionId:paymentId},{$set:{transactionId:paymentId,customer:order.customer,amount:Number(order.amount),gateway:'RAZORPAY',status:'SUCCESS',paidAt:new Date(),note:`Booking payment for ${order.productName} (${order.orderId})`}},{upsert:true});
-    res.json({ok:true,orderId:order.orderId,productName:order.productName,amount:order.amount});
-  }catch(e){console.error('Razorpay verification failed.');res.status(502).json({message:'Could not verify the payment right now. Contact support with payment ID '+paymentId+'.'});}
-});
-app.post('/api/webhooks/razorpay',async(req,res)=>{
-  if(!RAZORPAY_WEBHOOK_SECRET)return res.status(503).json({message:'Payment webhook is not configured.'});
-  const signature=String(req.headers['x-razorpay-signature']||'');
-  const expected=crypto.createHmac('sha256',RAZORPAY_WEBHOOK_SECRET).update(req.rawBody||Buffer.from('')).digest('hex');
-  const a=Buffer.from(signature,'hex'),b=Buffer.from(expected,'hex');
-  if(!signature||a.length!==b.length||!crypto.timingSafeEqual(a,b))return res.status(400).json({message:'Invalid webhook signature.'});
-  const event=req.body?.event;
-  if(event==='payment.captured'){
-    const p=req.body?.payload?.payment?.entity;
-    if(p?.order_id&&p?.id){
-      const order=await Order.findOne({razorpayOrderId:p.order_id});
-      if(order&&p.currency==='INR'&&Number(p.amount)===Number(order.amount)*100){
-        order.status=Number(order.amount)<Number(order.packagePrice)?'PARTIALLY_PAID':'PAID';order.razorpayPaymentId=p.id;await order.save();
-        await Payment.updateOne({transactionId:p.id},{$set:{transactionId:p.id,customer:order.customer,amount:Number(order.amount),gateway:'RAZORPAY',status:'SUCCESS',paidAt:new Date(),note:`Booking payment for ${order.productName} (${order.orderId})`}},{upsert:true});
+app.get('/api/customer/contracts',requireCustomer,handled(async(req,res)=>res.json(await Contract.find({customer:req.auth.sub}).populate({path:'project',select:'name projectId',match:{customer:req.auth.sub}}).sort({createdAt:-1}))));
+app.post('/api/customer/contracts/:id/accept',requireCustomer,handled(async(req,res)=>{const c=await Contract.findOne({_id:req.params.id,customer:req.auth.sub});if(!c)return res.status(404).json({message:'Contract not found.'});if(c.status!=='SENT')return res.status(400).json({message:'This contract is not awaiting acceptance.'});c.status='ACCEPTED';c.acceptedAt=new Date();c.acceptedIp=req.ip;c.save();await Notification.create({recipientType:'customer',recipient:c.customer,title:'Contract accepted',message:`${c.title} has been accepted.`,link:'/account'});res.json(c);}));
+const disabledPayment=(req,res)=>res.status(503).json({message:'Legacy payments are disabled.'});
+app.post('/api/customer/payments/razorpay/order',requireCustomer,disabledPayment);
+app.post('/api/customer/payments/razorpay/verify',requireCustomer,disabledPayment);
+app.post('/api/webhooks/razorpay',disabledPayment);
+app.post('/api/customer/tickets',requireCustomer,handled(async(req,res)=>{if(!dbReady)return res.status(503).json({message:'Support is temporarily unavailable.'}); if(!req.body.subject||!req.body.message)return res.status(400).json({message:'Subject and message are required.'}); if(!['WEBSITE','SOFTWARE','PAYMENT','DOMAIN','HOSTING','BUG','BILLING','OTHER'].includes(String(req.body.category||'OTHER').toUpperCase()))return res.status(400).json({message:'Invalid support category.'}); const t=await Ticket.create({ticketId:await ticketId(),customer:req.auth.sub,subject:String(req.body.subject).trim(),category:req.body.category||'GENERAL',priority:req.body.priority||'NORMAL',message:String(req.body.message).trim(),messages:[{senderType:'customer',sender:req.auth.sub,message:String(req.body.message).trim()}]}); return res.status(201).json(t);}));
+app.post('/api/customer/tickets/:id/messages',requireCustomer,handled(async(req,res)=>{const t=await Ticket.findOne({_id:req.params.id,customer:req.auth.sub});if(!t)return res.status(404).json({message:'Ticket not found.'});if(t.messages.length>=100)return res.status(429).json({message:'Message limit reached.'});if(!req.body.message)return res.status(400).json({message:'Message is required.'});t.messages.push({senderType:'customer',sender:req.auth.sub,message:String(req.body.message).trim()});t.status='OPEN';await t.save();res.json(t);}));
+app.get('/api/customer/approvals',requireCustomer,handled(async(req,res)=>res.json(await Approval.find({customer:req.auth.sub}).populate({path:'project',select:'name projectId',match:{customer:req.auth.sub}}).sort({createdAt:-1}))));
+app.post('/api/customer/approvals/:id/respond',requireCustomer,handled(async(req,res)=>{const status=req.body.status==='APPROVED'?'APPROVED':'CHANGES_REQUESTED';const a=await Approval.findOneAndUpdate({_id:req.params.id,customer:req.auth.sub,status:'PENDING'},{status,comment:String(req.body.comment||'').trim(),actedAt:new Date()},{returnDocument:'after'});if(!a)return res.status(404).json({message:'Approval request not found.'});res.json(a);}));
+app.get('/api/customer/documents',requireCustomer,handled(async(req,res)=>res.json(await Document.find({customer:req.auth.sub}).populate({path:'project',select:'name',match:{customer:req.auth.sub}}).sort({createdAt:-1}))));
+app.get('/api/customer/privacy/requests',requireCustomer,handled(async(req,res)=>res.json(await PrivacyRequest.find({customer:req.auth.sub}).sort({createdAt:-1}))));
+app.post('/api/customer/privacy/requests',requireCustomer,handled(async(req,res)=>{if(!['ACCESS','CORRECTION','DELETION','WITHDRAW_CONSENT','COMPLAINT'].includes(req.body.type))return res.status(400).json({message:'Invalid privacy request type.'});const r=await PrivacyRequest.create({requestId:id('PRV'),customer:req.auth.sub,type:req.body.type,details:req.body.details||''});res.status(201).json(r);}));
+app.get('/api/customer/consents',requireCustomer,handled(async(req,res)=>res.json(await Consent.find({customer:req.auth.sub}).sort({createdAt:-1}))));
+app.post('/api/customer/consents',requireCustomer,handled(async(req,res)=>{if(!req.body.type||!req.body.version)return res.status(400).json({message:'Consent type and version are required.'});const c=await Consent.create({customer:req.auth.sub,type:req.body.type,version:req.body.version,granted:req.body.granted!==false,source:'customer-portal',grantedAt:req.body.granted!==false?new Date():null,withdrawnAt:req.body.granted===false?new Date():null});res.status(201).json(c);}));
+app.get('/api/customer/profile/export',requireCustomer,handled(async(req,res)=>{
+  const filter={customer:req.auth.sub};
+  const customer=await Customer.findById(filter.customer).select('name email phone company createdAt').lean();
+  const result={exportedAt:new Date(),customer};
+  const sets={orders:Order,projects:Project,quotes:Quote,invoices:Invoice,payments:Payment,
+    tickets:Ticket,consents:Consent,privacyRequests:PrivacyRequest};
+  let bytes=0;
+  for(const [key,model] of Object.entries(sets)) {
+    result[key]=[];
+    const cursor=model.find(filter).sort({_id:1}).batchSize(10).lean().cursor();
+    try {
+      for await(const item of cursor) {
+        bytes+=Buffer.byteLength(JSON.stringify(item));
+        if(bytes>4*1024*1024||result[key].length>=1000)
+          return res.status(413).json({message:'Request an assisted export from support.'});
+        result[key].push(item);
       }
-    }
+    } finally {await cursor.close();}
   }
-  res.json({received:true});
-});
-app.post('/api/customer/tickets',requireCustomer,async(req,res)=>{if(!dbReady)return res.status(503).json({message:'Support is temporarily unavailable.'}); if(!req.body.subject||!req.body.message)return res.status(400).json({message:'Subject and message are required.'}); if(!['WEBSITE','SOFTWARE','PAYMENT','DOMAIN','HOSTING','BUG','BILLING','OTHER'].includes(String(req.body.category||'OTHER').toUpperCase()))return res.status(400).json({message:'Invalid support category.'}); const t=await Ticket.create({ticketId:await ticketId(),customer:req.auth.sub,subject:String(req.body.subject).trim(),category:req.body.category||'GENERAL',priority:req.body.priority||'NORMAL',message:String(req.body.message).trim(),messages:[{senderType:'customer',sender:req.auth.sub,message:String(req.body.message).trim()}]}); return res.status(201).json(t);});
-app.post('/api/customer/tickets/:id/messages',requireCustomer,async(req,res)=>{const t=await Ticket.findOne({_id:req.params.id,customer:req.auth.sub});if(!t)return res.status(404).json({message:'Ticket not found.'});if(!req.body.message)return res.status(400).json({message:'Message is required.'});t.messages.push({senderType:'customer',sender:req.auth.sub,message:String(req.body.message).trim()});t.status='OPEN';await t.save();res.json(t);});
-app.get('/api/customer/approvals',requireCustomer,async(req,res)=>res.json(await Approval.find({customer:req.auth.sub}).populate('project','name projectId').sort({createdAt:-1})));
-app.post('/api/customer/approvals/:id/respond',requireCustomer,async(req,res)=>{const status=req.body.status==='APPROVED'?'APPROVED':'CHANGES_REQUESTED';const a=await Approval.findOneAndUpdate({_id:req.params.id,customer:req.auth.sub,status:'PENDING'},{status,comment:String(req.body.comment||'').trim(),actedAt:new Date()},{new:true});if(!a)return res.status(404).json({message:'Approval request not found.'});res.json(a);});
-app.get('/api/customer/documents',requireCustomer,async(req,res)=>res.json(await Document.find({customer:req.auth.sub}).populate('project','name').sort({createdAt:-1})));
-app.get('/api/customer/privacy/requests',requireCustomer,async(req,res)=>res.json(await PrivacyRequest.find({customer:req.auth.sub}).sort({createdAt:-1})));
-app.post('/api/customer/privacy/requests',requireCustomer,async(req,res)=>{if(!['ACCESS','CORRECTION','DELETION','WITHDRAW_CONSENT','COMPLAINT'].includes(req.body.type))return res.status(400).json({message:'Invalid privacy request type.'});const r=await PrivacyRequest.create({requestId:id('PRV'),customer:req.auth.sub,type:req.body.type,details:req.body.details||''});res.status(201).json(r);});
-app.get('/api/customer/consents',requireCustomer,async(req,res)=>res.json(await Consent.find({customer:req.auth.sub}).sort({createdAt:-1})));
-app.post('/api/customer/consents',requireCustomer,async(req,res)=>{if(!req.body.type||!req.body.version)return res.status(400).json({message:'Consent type and version are required.'});const c=await Consent.create({customer:req.auth.sub,type:req.body.type,version:req.body.version,granted:req.body.granted!==false,source:'customer-portal',grantedAt:req.body.granted!==false?new Date():null,withdrawnAt:req.body.granted===false?new Date():null});res.status(201).json(c);});
-app.get('/api/customer/profile/export',requireCustomer,async(req,res)=>{const c=await Customer.findById(req.auth.sub).select('-passwordHash');const [orders,projects,quotes,invoices,payments,tickets,consents,privacy]=await Promise.all([Order.find({customer:req.auth.sub}),Project.find({customer:req.auth.sub}),Quote.find({customer:req.auth.sub}),Invoice.find({customer:req.auth.sub}),Payment.find({customer:req.auth.sub}),Ticket.find({customer:req.auth.sub}),Consent.find({customer:req.auth.sub}),PrivacyRequest.find({customer:req.auth.sub})]);res.json({exportedAt:new Date().toISOString(),customer:c,orders,projects,quotes,invoices,payments,tickets,consents,privacyRequests:privacy});});
+  res.attachment('creatarsh-profile.json').json(result);
+}));
 
-app.get('/api/manager/workflow', requireManager, async (req,res)=>{const stages=['NEW LEAD','QUALIFIED','QUOTE','PROPOSAL','ACCEPTED','CONTRACT','PAYMENT','PROJECT','DELIVERY','APPROVAL','COMPLETED','MAINTENANCE'];const [leads,orders,projects,payments,invoices]=await Promise.all([Lead.find().populate('customer','name email company').sort({createdAt:-1}),Order.find().populate('customer','name email company').sort({createdAt:-1}),Project.find().populate('customer','name email company').sort({createdAt:-1}),Payment.find().sort({createdAt:-1}),Invoice.find().sort({createdAt:-1})]);res.json({stages,leads,orders,projects,payments,invoices});});
-app.get('/api/manager/contracts/templates',requireManager,async(req,res)=>res.json(await ContractTemplate.find().sort({createdAt:1})));
-app.put('/api/manager/contracts/templates/:id',requireManager,async(req,res)=>{const t=await ContractTemplate.findByIdAndUpdate(req.params.id,req.body,{new:true});if(!t)return res.status(404).json({message:'Template not found.'});res.json(t);});
-app.get('/api/manager/contracts',requireManager,async(req,res)=>res.json(await Contract.find().populate('customer','name email company').populate('project','name projectId').populate('template','name code').sort({createdAt:-1})));
-app.post('/api/manager/contracts',requireManager,async(req,res)=>{const t=await ContractTemplate.findById(req.body.template);if(!t)return res.status(404).json({message:'Contract template not found.'});const customer=await Customer.findById(req.body.customer);if(!customer)return res.status(400).json({message:'Customer is required.'});const c=await Contract.create({contractId:id('CTR'),template:t._id,customer:customer._id,project:req.body.project||null,title:req.body.title||t.name,customerDetails:{name:customer.name,email:customer.email,phone:customer.phone,company:customer.company,address:req.body.address||''},scope:req.body.scope||t.scope,price:Number(req.body.price||0),priceLabel:req.body.priceLabel||t.priceLabel,milestones:req.body.milestones||t.milestones,timeline:req.body.timeline||t.timeline,deliverables:req.body.deliverables||t.deliverables,ip:req.body.ip||t.ip,support:req.body.support||t.support,acceptance:req.body.acceptance||t.acceptance,termination:req.body.termination||t.termination,status:req.body.status||'SENT'});await Notification.create({recipientType:'customer',recipient:customer._id,title:'New contract ready',message:`${c.title} is available for your review.`,link:'/account'});res.status(201).json(c);});
-app.put('/api/manager/contracts/:id',requireManager,async(req,res)=>{const c=await Contract.findByIdAndUpdate(req.params.id,req.body,{new:true});if(!c)return res.status(404).json({message:'Contract not found.'});res.json(c);});
+app.get('/api/manager/workflow', requireAdmin, handled(async (req,res)=>{const stages=['NEW LEAD','QUALIFIED','QUOTE','PROPOSAL','ACCEPTED','CONTRACT','PAYMENT','PROJECT','DELIVERY','APPROVAL','COMPLETED','MAINTENANCE'];const [leads,orders,projects,payments,invoices]=await Promise.all([Lead.find().populate('customer','name email company').sort({createdAt:-1}),Order.find().populate('customer','name email company').sort({createdAt:-1}),Project.find().populate('customer','name email company').sort({createdAt:-1}),Payment.find().sort({createdAt:-1}),Invoice.find().sort({createdAt:-1})]);res.json({stages,leads,orders,projects,payments,invoices});}));
+app.get('/api/manager/contracts/templates',requireAdmin,handled(async(req,res)=>res.json(await ContractTemplate.find().sort({createdAt:1}))));
+app.put('/api/manager/contracts/templates/:id',requireAdmin,handled(async(req,res)=>{const t=await ContractTemplate.findByIdAndUpdate(req.params.id,req.body,{returnDocument:'after'});if(!t)return res.status(404).json({message:'Template not found.'});res.json(t);}));
+app.get('/api/manager/contracts',requireAdmin,handled(async(req,res)=>res.json(await Contract.find().populate('customer','name email company').populate('project','name projectId').populate('template','name code').sort({createdAt:-1}))));
+app.post('/api/manager/contracts',requireAdmin,handled(async(req,res)=>{const t=await ContractTemplate.findById(req.body.template);if(!t)return res.status(404).json({message:'Contract template not found.'});const customer=await Customer.findById(req.body.customer);if(!customer)return res.status(400).json({message:'Customer is required.'});const c=await Contract.create({contractId:id('CTR'),template:t._id,customer:customer._id,project:req.body.project||null,title:req.body.title||t.name,customerDetails:{name:customer.name,email:customer.email,phone:customer.phone,company:customer.company,address:req.body.address||''},scope:req.body.scope||t.scope,price:Number(req.body.price||0),priceLabel:req.body.priceLabel||t.priceLabel,milestones:req.body.milestones||t.milestones,timeline:req.body.timeline||t.timeline,deliverables:req.body.deliverables||t.deliverables,ip:req.body.ip||t.ip,support:req.body.support||t.support,acceptance:req.body.acceptance||t.acceptance,termination:req.body.termination||t.termination,status:req.body.status||'SENT'});await Notification.create({recipientType:'customer',recipient:customer._id,title:'New contract ready',message:`${c.title} is available for your review.`,link:'/account'});res.status(201).json(c);}));
+app.put('/api/manager/contracts/:id',requireAdmin,(req,res)=>res.status(410).json({message:'Legacy financial changes are retired.'}));
 
-app.get('/api/manager/dashboard', requireManager, async (req, res) => {
-  if (!dbReady) return res.json({ revenue: 0, pendingPayments: 0, leads: 0, customers: 0, activeProjects: 0, completedProjects: 0, openTickets: 0, recentLeads: [], recentPayments: [] });
-  const [customers, leads, activeProjects, completedProjects, payments, recentLeads, recentPayments] = await Promise.all([
-    Customer.countDocuments(), Lead.countDocuments(), Project.countDocuments({ status: { $nin: ['COMPLETED', 'CANCELLED'] } }), Project.countDocuments({ status: 'COMPLETED' }), Payment.find({ status: 'SUCCESS' }), Lead.find().sort({ createdAt: -1 }).limit(6), Payment.find().populate('customer', 'name email').populate('project', 'name').sort({ createdAt: -1 }).limit(6)
-  ]);
-  const revenue = payments.reduce((s, p) => s + Number(p.amount || 0), 0); const allInvoices = await Invoice.find({ status: { $in: ['UNPAID', 'OVERDUE'] } }); const pendingPayments = allInvoices.reduce((s, i) => s + Number(i.total || 0), 0);
-  res.json({ revenue, pendingPayments, leads, customers, activeProjects, completedProjects, openTickets: 0, recentLeads, recentPayments });
-});
-app.get('/api/manager/customers', requireManager, async (req, res) => res.json(dbReady ? await Customer.find().select('-passwordHash').sort({ createdAt: -1 }) : []));
-app.get('/api/manager/leads', requireManager, async (req, res) => res.json(dbReady ? await Lead.find().populate('customer', 'name email').sort({ createdAt: -1 }) : []));
-app.put('/api/manager/leads/:id', requireManager, async (req, res) => { const lead = await Lead.findByIdAndUpdate(req.params.id, { $set: { status: req.body.status, notes: req.body.notes } }, { new: true }).populate('customer', 'name email'); res.json(lead); });
-app.post('/api/manager/leads/:id/convert', requireManager, async (req, res) => {
+app.get('/api/manager/dashboard', requireManager, handled(async (req,res)=>{
+  const [services,faqs,banners]=await Promise.all([Service.countDocuments(),FAQ.countDocuments(),Banner.countDocuments()]);
+  res.json({services,faqs,banners,workspace:config.identityEnabled});
+}));
+app.get('/api/manager/customers', requireAdmin, handled(async (req, res) => res.json(dbReady ? await Customer.find().select('-passwordHash').sort({ createdAt: -1 }) : [])));
+app.get('/api/manager/leads', requireAdmin, handled(async (req, res) => res.json(dbReady ? await Lead.find().populate('customer', 'name email').sort({ createdAt: -1 }) : [])));
+app.put('/api/manager/leads/:id', requireAdmin, handled(async (req, res) => { const lead = await Lead.findByIdAndUpdate(req.params.id, { $set: { status: req.body.status, notes: req.body.notes } }, { returnDocument:'after' }).populate('customer', 'name email'); res.json(lead); }));
+app.post('/api/manager/leads/:id/convert', requireAdmin, handled(async (req, res) => {
   const lead = await Lead.findById(req.params.id); if (!lead) return res.status(404).json({ message: 'Lead not found.' }); let customer = lead.customer ? await Customer.findById(lead.customer) : await Customer.findOne({ email: lead.email });
   if (!customer) return res.status(400).json({ message: 'This lead has no customer account. Ask the client to register first or create the customer account from the Customers section.' });
   const project = await Project.create({ projectId: id('PRJ'), customer: customer._id, lead: lead._id, name: req.body.name || lead.projectType || 'New Project', description: lead.requirements, value: Number(req.body.value || 0), status: 'PLANNING', progress: 0 });
   lead.customer = customer._id; lead.status = 'WON'; await lead.save(); await Notification.create({ recipientType: 'customer', recipient: customer._id, title: 'Project created', message: `Your Creatarsh project “${project.name}” has been created.`, link: '/account' }); res.status(201).json(project);
-});
-app.get('/api/manager/projects', requireManager, async (req, res) => res.json(dbReady ? await Project.find().populate('customer', 'name email company').sort({ createdAt: -1 }) : []));
-app.post('/api/manager/projects', requireManager, async (req, res) => { if (!dbReady) return res.status(503).json({ message: 'Database is not connected.' }); if (!req.body.name) return res.status(400).json({ message: 'Project name is required.' }); const p = await Project.create({ projectId: id('PRJ'), customer: req.body.customer, name: req.body.name, description: req.body.description, value: Number(req.body.value || 0), status: req.body.status || 'PLANNING', progress: Number(req.body.progress || 0), startDate: req.body.startDate || null, dueDate: req.body.dueDate || null, notes: req.body.notes }); if (p.customer) await Notification.create({ recipientType: 'customer', recipient: p.customer, title: 'New project', message: `Your project “${p.name}” is now available in your account.`, link: '/account' }); res.status(201).json(p); });
-app.put('/api/manager/projects/:id', requireManager, async (req, res) => { const p = await Project.findByIdAndUpdate(req.params.id, { $set: { name: req.body.name, description: req.body.description, status: req.body.status, progress: Number(req.body.progress || 0), value: Number(req.body.value || 0), startDate: req.body.startDate || null, dueDate: req.body.dueDate || null, notes: req.body.notes } }, { new: true }).populate('customer', 'name email'); res.json(p); });
-app.get('/api/manager/quotes', requireManager, async (req, res) => res.json(dbReady ? await Quote.find().populate('customer', 'name email').populate('project', 'name').sort({ createdAt: -1 }) : []));
-app.post('/api/manager/quotes', requireManager, async (req, res) => { if (!dbReady) return res.status(503).json({ message: 'Database is not connected.' }); const items = Array.isArray(req.body.items) ? req.body.items : []; if (!validItems(items)) return res.status(400).json({ message: 'At least one valid quotation item is required.' }); const totals = calc(items, req.body.discount, req.body.gst); const q = await Quote.create({ quoteId: id('QUO'), customer: req.body.customer, project: req.body.project || null, items, discount: Number(req.body.discount || 0), gst: Number(req.body.gst ?? 18), ...totals, status: req.body.status || 'SENT', validUntil: req.body.validUntil || null, notes: req.body.notes }); if (q.customer) await Notification.create({ recipientType: 'customer', recipient: q.customer, title: 'New quotation', message: `Quotation ${q.quoteId} is ready to review.`, link: '/account' }); res.status(201).json(q); });
-app.put('/api/manager/quotes/:id', requireManager, async (req, res) => { const totals = calc(req.body.items || [], req.body.discount, req.body.gst); const q = await Quote.findByIdAndUpdate(req.params.id, { $set: { items: req.body.items || [], discount: Number(req.body.discount || 0), gst: Number(req.body.gst ?? 18), ...totals, status: req.body.status, validUntil: req.body.validUntil || null, notes: req.body.notes } }, { new: true }); res.json(q); });
-app.post('/api/customer/quotes/:id/respond', requireCustomer, async (req, res) => { const q = await Quote.findOneAndUpdate({ _id: req.params.id, customer: req.auth.sub }, { status: req.body.status === 'ACCEPTED' ? 'ACCEPTED' : 'REJECTED' }, { new: true }); if (!q) return res.status(404).json({ message: 'Quotation not found.' }); res.json(q); });
-app.get('/api/manager/invoices', requireManager, async (req, res) => res.json(dbReady ? await Invoice.find().populate('customer', 'name email').populate('project', 'name').sort({ createdAt: -1 }) : []));
-app.post('/api/manager/invoices', requireManager, async (req, res) => { if (!dbReady) return res.status(503).json({ message: 'Database is not connected.' }); const items = Array.isArray(req.body.items) ? req.body.items.map(x=>({...x,rate:finiteNumber(x.rate ?? x.price,0),price:finiteNumber(x.rate ?? x.price,0),quantity:finiteNumber(x.quantity,1),taxRate:finiteNumber(x.taxRate,0)})) : []; if (!validItems(items)) return res.status(400).json({ message: 'At least one valid invoice item is required.' }); const totals = calc(items, req.body.discount, req.body.gst); const taxAmount=Math.round(Math.max(0, totals.total-(totals.subtotal-Math.min(Math.max(0,finiteNumber(req.body.discount,0)),totals.subtotal)))*100)/100; const existingCustomer=req.body.customer?await Customer.findById(req.body.customer).select('name email phone company'):null; const customerBilling={name:existingCustomer?.name||'',company:existingCustomer?.company||'',email:existingCustomer?.email||'',phone:existingCustomer?.phone||'',...(req.body.customerBilling||{})}; const i = await Invoice.create({ invoiceId: id('INV'), invoiceDate:req.body.invoiceDate||new Date(), customer: req.body.customer || null, project: req.body.project || null, businessDetails:req.body.businessDetails||{}, customerBilling, items, discount: Number(req.body.discount || 0), gst: Number(req.body.gst ?? 18), taxAmount, ...totals, status: req.body.status || 'UNPAID', paymentMethod:req.body.paymentMethod, transactionReference:req.body.transactionReference, dueDate: req.body.dueDate || null, paymentTerms:req.body.paymentTerms, notes:req.body.notes }); if (i.customer) await Notification.create({ recipientType: 'customer', recipient: i.customer, title: 'New invoice', message: `Invoice ${i.invoiceId} is available in your account.`, link: '/account' }); res.status(201).json(i); });
-app.get('/api/manager/payments', requireManager, async (req, res) => res.json(dbReady ? await Payment.find().populate('customer', 'name email').populate('project', 'name').sort({ createdAt: -1 }) : []));
-app.post('/api/manager/payments', requireManager, async (req, res) => { if (!dbReady) return res.status(503).json({ message: 'Database is not connected.' }); const amount = finiteNumber(req.body.amount, 0); if (amount <= 0) return res.status(400).json({ message: 'Payment amount must be greater than zero.' }); const p = await Payment.create({ transactionId: req.body.transactionId || id('TXN'), customer: req.body.customer, project: req.body.project || null, invoice: req.body.invoice || null, amount, gateway: req.body.gateway || 'Manual', status: req.body.status || 'SUCCESS', paidAt: req.body.paidAt || new Date(), note: req.body.note }); if (p.status === 'SUCCESS' && p.invoice) await Invoice.findByIdAndUpdate(p.invoice, { $set: { status: 'PAID', paymentMethod: p.gateway, transactionReference: p.transactionId } }); if (p.status === 'SUCCESS' && p.customer) await Order.updateMany({ customer: p.customer, status: 'PENDING_PAYMENT' }, { $set: { status: 'PAID' } }); if (p.customer) await Notification.create({ recipientType: 'customer', recipient: p.customer, title: 'Payment confirmed', message: `₹${Number(p.amount).toLocaleString('en-IN')} payment has been recorded. Your dashboard has been updated.`, link: '/account' }); res.status(201).json(p); });
+}));
+app.get('/api/manager/projects', requireAdmin, handled(async (req, res) => res.json(dbReady ? await Project.find().populate('customer', 'name email company').sort({ createdAt: -1 }) : [])));
+app.post('/api/manager/projects', requireAdmin, handled(async (req, res) => { if (!dbReady) return res.status(503).json({ message: 'Database is not connected.' }); if (!req.body.name) return res.status(400).json({ message: 'Project name is required.' }); const p = await Project.create({ projectId: id('PRJ'), customer: req.body.customer, name: req.body.name, description: req.body.description, value: Number(req.body.value || 0), status: req.body.status || 'PLANNING', progress: Number(req.body.progress || 0), startDate: req.body.startDate || null, dueDate: req.body.dueDate || null, notes: req.body.notes }); if (p.customer) await Notification.create({ recipientType: 'customer', recipient: p.customer, title: 'New project', message: `Your project “${p.name}” is now available in your account.`, link: '/account' }); res.status(201).json(p); }));
+app.put('/api/manager/projects/:id', requireAdmin, handled(async (req, res) => { const p = await Project.findByIdAndUpdate(req.params.id, { $set: { name: req.body.name, description: req.body.description, status: req.body.status, progress: Number(req.body.progress || 0), value: Number(req.body.value || 0), startDate: req.body.startDate || null, dueDate: req.body.dueDate || null, notes: req.body.notes } }, { returnDocument:'after' }).populate('customer', 'name email'); res.json(p); }));
+app.get('/api/manager/quotes', requireAdmin, handled(async (req, res) => res.json(dbReady ? await Quote.find().populate('customer', 'name email').populate('project', 'name').sort({ createdAt: -1 }) : [])));
+app.post('/api/manager/quotes', requireAdmin, handled(async (req, res) => { if (!dbReady) return res.status(503).json({ message: 'Database is not connected.' }); const items = Array.isArray(req.body.items) ? req.body.items : []; if (!validItems(items)) return res.status(400).json({ message: 'At least one valid quotation item is required.' }); const totals = calc(items, req.body.discount, req.body.gst); const q = await Quote.create({ quoteId: id('QUO'), customer: req.body.customer, project: req.body.project || null, items, discount: Number(req.body.discount || 0), gst: Number(req.body.gst ?? 18), ...totals, status: req.body.status || 'SENT', validUntil: req.body.validUntil || null, notes: req.body.notes }); if (q.customer) await Notification.create({ recipientType: 'customer', recipient: q.customer, title: 'New quotation', message: `Quotation ${q.quoteId} is ready to review.`, link: '/account' }); res.status(201).json(q); }));
+app.put('/api/manager/quotes/:id', requireAdmin, (req,res)=>res.status(410).json({message:'Legacy financial changes are retired.'}));
+app.post('/api/customer/quotes/:id/respond', requireCustomer, handled(async (req, res) => { const q = await Quote.findOneAndUpdate({ _id: req.params.id, customer: req.auth.sub, status:'SENT' }, { status: req.body.status === 'ACCEPTED' ? 'ACCEPTED' : 'REJECTED' }, { returnDocument:'after' }); if (!q) return res.status(404).json({ message: 'Quotation not found.' }); res.json(q); }));
+app.get('/api/manager/invoices', requireAdmin, handled(async (req, res) => res.json(dbReady ? await Invoice.find().populate('customer', 'name email').populate('project', 'name').sort({ createdAt: -1 }) : [])));
+app.post('/api/manager/invoices', requireAdmin, (req,res)=>res.status(410).json({message:'Legacy financial changes are retired.'}));
+app.get('/api/manager/payments', requireAdmin, handled(async (req, res) => res.json(dbReady ? await Payment.find().populate('customer', 'name email').populate('project', 'name').sort({ createdAt: -1 }) : [])));
+app.post('/api/manager/payments', requireAdmin, (req,res)=>res.status(410).json({message:'Legacy financial changes are retired.'}));
 
-app.get('/api/manager/tickets',requireManager,async(req,res)=>res.json(await Ticket.find().populate('customer','name email company').sort({createdAt:-1})));
-app.put('/api/manager/tickets/:id',requireManager,async(req,res)=>{const t=await Ticket.findById(req.params.id);if(!t)return res.status(404).json({message:'Ticket not found.'});if(req.body.status)t.status=req.body.status;if(req.body.message)t.messages.push({senderType:'manager',sender:req.auth.sub,message:String(req.body.message).trim()});await t.save();if(t.customer)await Notification.create({recipientType:'customer',recipient:t.customer,title:`Support update · ${t.ticketId}`,message:'Your support ticket has a new update.',link:'/account'});res.json(t);});
-app.get('/api/manager/approvals',requireManager,async(req,res)=>res.json(await Approval.find().populate('customer','name email').populate('project','name projectId').sort({createdAt:-1})));
-app.post('/api/manager/approvals',requireManager,async(req,res)=>{if(!req.body.project||!req.body.customer||!req.body.title)return res.status(400).json({message:'Project, customer and title are required.'});const a=await Approval.create({project:req.body.project,customer:req.body.customer,type:req.body.type||'DELIVERABLE',title:req.body.title,version:req.body.version||'1.0'});await Notification.create({recipientType:'customer',recipient:req.body.customer,title:'Approval required',message:`${a.title} is ready for your review.`,link:'/account'});res.status(201).json(a);});
-app.get('/api/manager/activity',requireManager,async(req,res)=>{const [consents,notifications,privacy]=await Promise.all([Consent.find().populate('customer','name email company').sort({createdAt:-1}).limit(100),Notification.find().sort({createdAt:-1}).limit(100),PrivacyRequest.find().populate('customer','name email company').sort({createdAt:-1}).limit(100)]);res.json({consents,notifications,privacy});});
-app.get('/api/manager/privacy/requests',requireManager,async(req,res)=>res.json(await PrivacyRequest.find().populate('customer','name email company').sort({createdAt:-1})));
-app.put('/api/manager/privacy/requests/:id',requireManager,async(req,res)=>{const r=await PrivacyRequest.findByIdAndUpdate(req.params.id,{$set:{status:req.body.status,response:req.body.response,resolvedAt:['COMPLETED','REJECTED'].includes(req.body.status)?new Date():null}},{new:true});if(!r)return res.status(404).json({message:'Privacy request not found.'});res.json(r);});
-app.get('/api/manager/orders',requireManager,async(req,res)=>res.json(await Order.find().populate('customer','name email company').sort({createdAt:-1})));
-app.put('/api/manager/orders/:id',requireManager,async(req,res)=>{const o=await Order.findByIdAndUpdate(req.params.id,{$set:{status:req.body.status,notes:req.body.notes}},{new:true});if(!o)return res.status(404).json({message:'Order not found.'});if(o.customer)await Notification.create({recipientType:'customer',recipient:o.customer,title:`Order ${o.orderId} updated`,message:`Your order is now ${o.status}.`,link:'/account'});res.json(o);});
-app.get('/api/manager/documents',requireManager,async(req,res)=>res.json(await Document.find().populate('customer','name email').populate('project','name').sort({createdAt:-1})));
-app.post('/api/manager/documents',requireManager,async(req,res)=>{const d=await Document.create({documentId:id('DOC'),customer:req.body.customer,project:req.body.project||null,name:req.body.name,type:req.body.type||'OTHER',url:req.body.url,version:req.body.version||'1.0',createdBy:req.auth.username});if(d.customer)await Notification.create({recipientType:'customer',recipient:d.customer,title:'New document',message:`${d.name} is available in your account.`,link:'/account'});res.status(201).json(d);});
+app.get('/api/manager/tickets',requireAdmin,handled(async(req,res)=>res.json(await Ticket.find().populate('customer','name email company').sort({createdAt:-1}))));
+app.put('/api/manager/tickets/:id',requireAdmin,handled(async(req,res)=>{const t=await Ticket.findById(req.params.id);if(!t)return res.status(404).json({message:'Ticket not found.'});if(req.body.status)t.status=req.body.status;if(req.body.message)t.messages.push({senderType:'manager',sender:req.auth.sub,message:String(req.body.message).trim()});await t.save();if(t.customer)await Notification.create({recipientType:'customer',recipient:t.customer,title:`Support update · ${t.ticketId}`,message:'Your support ticket has a new update.',link:'/account'});res.json(t);}));
+app.get('/api/manager/approvals',requireAdmin,handled(async(req,res)=>res.json(await Approval.find().populate('customer','name email').populate('project','name projectId').sort({createdAt:-1}))));
+app.post('/api/manager/approvals',requireAdmin,handled(async(req,res)=>{if(!req.body.project||!req.body.customer||!req.body.title)return res.status(400).json({message:'Project, customer and title are required.'});const a=await Approval.create({project:req.body.project,customer:req.body.customer,type:req.body.type||'DELIVERABLE',title:req.body.title,version:req.body.version||'1.0'});await Notification.create({recipientType:'customer',recipient:req.body.customer,title:'Approval required',message:`${a.title} is ready for your review.`,link:'/account'});res.status(201).json(a);}));
+app.get('/api/manager/activity',requireAdmin,handled(async(req,res)=>{const [consents,notifications,privacy]=await Promise.all([Consent.find().populate('customer','name email company').sort({createdAt:-1}).limit(100),Notification.find().sort({createdAt:-1}).limit(100),PrivacyRequest.find().populate('customer','name email company').sort({createdAt:-1}).limit(100)]);res.json({consents,notifications,privacy});}));
+app.get('/api/manager/privacy/requests',requireAdmin,handled(async(req,res)=>res.json(await PrivacyRequest.find().populate('customer','name email company').sort({createdAt:-1}))));
+app.put('/api/manager/privacy/requests/:id',requireAdmin,handled(async(req,res)=>{const r=await PrivacyRequest.findByIdAndUpdate(req.params.id,{$set:{status:req.body.status,response:req.body.response,resolvedAt:['COMPLETED','REJECTED'].includes(req.body.status)?new Date():null}},{returnDocument:'after'});if(!r)return res.status(404).json({message:'Privacy request not found.'});res.json(r);}));
+app.get('/api/manager/orders',requireAdmin,handled(async(req,res)=>res.json(await Order.find().populate('customer','name email company').sort({createdAt:-1}))));
+app.put('/api/manager/orders/:id',requireAdmin,(req,res)=>res.status(410).json({message:'Legacy financial changes are retired.'}));
+app.get('/api/manager/documents',requireAdmin,handled(async(req,res)=>res.json(await Document.find().populate('customer','name email').populate('project','name').sort({createdAt:-1}))));
+app.post('/api/manager/documents',requireAdmin,handled(async(req,res)=>{const d=await Document.create({documentId:id('DOC'),customer:req.body.customer,project:req.body.project||null,name:req.body.name,type:req.body.type||'OTHER',url:req.body.url,version:req.body.version||'1.0',createdBy:req.auth.username});if(d.customer)await Notification.create({recipientType:'customer',recipient:d.customer,title:'New document',message:`${d.name} is available in your account.`,link:'/account'});res.status(201).json(d);}));
 
 // ---------- Service catalogue ----------
-app.get('/api/manager/catalogue', requireManager, async (req,res)=>res.json(await ServicePackage.find().sort({order:1,createdAt:-1})));
-app.post('/api/manager/catalogue', requireManager, async (req,res)=>{ const d={...req.body,price:Number(req.body.price||0),bookingAmount:Number(req.body.bookingAmount||499),order:Number(req.body.order||0),active:req.body.active!==false,billingType:req.body.billingType||'ONE_TIME',startingAt:!!req.body.startingAt,features:cleanArray(req.body.features)}; if(!d.code||!d.name||d.price<0)return res.status(400).json({message:'Code, name and valid price are required.'}); res.status(201).json(await ServicePackage.create(d)); });
-app.put('/api/manager/catalogue/:id', requireManager, async (req,res)=>{ const d={...req.body}; if(d.price!==undefined)d.price=Number(d.price); if(d.order!==undefined)d.order=Number(d.order); if(d.features!==undefined)d.features=cleanArray(d.features); if(d.active!==undefined)d.active=d.active==='true'||d.active===true; if(d.startingAt!==undefined)d.startingAt=d.startingAt==='true'||d.startingAt===true; const x=await ServicePackage.findByIdAndUpdate(req.params.id,d,{new:true}); if(!x)return res.status(404).json({message:'Catalogue item not found.'}); res.json(x); });
-app.delete('/api/manager/catalogue/:id', requireManager, async (req,res)=>{await ServicePackage.findByIdAndDelete(req.params.id);res.json({ok:true});});
+app.get('/api/manager/catalogue', requireManager, handled(async (req,res)=>res.json(await ServicePackage.find().sort({order:1,createdAt:-1}))));
+app.post('/api/manager/catalogue', requireManager, handled(async (req,res)=>{ const d={...req.body,price:Number(req.body.price||0),bookingAmount:Number(req.body.bookingAmount||499),order:Number(req.body.order||0),active:req.body.active!==false,billingType:req.body.billingType||'ONE_TIME',startingAt:!!req.body.startingAt,features:cleanArray(req.body.features)}; if(!d.code||!d.name||d.price<0)return res.status(400).json({message:'Code, name and valid price are required.'}); res.status(201).json(await ServicePackage.create(d)); }));
+app.put('/api/manager/catalogue/:id', requireManager, handled(async (req,res)=>{ const d={...req.body}; if(d.price!==undefined)d.price=Number(d.price); if(d.order!==undefined)d.order=Number(d.order); if(d.features!==undefined)d.features=cleanArray(d.features); if(d.active!==undefined)d.active=d.active==='true'||d.active===true; if(d.startingAt!==undefined)d.startingAt=d.startingAt==='true'||d.startingAt===true; const x=await ServicePackage.findByIdAndUpdate(req.params.id,d,{returnDocument:'after'}); if(!x)return res.status(404).json({message:'Catalogue item not found.'}); res.json(x); }));
+app.delete('/api/manager/catalogue/:id', requireManager, handled(async (req,res)=>{await ServicePackage.findByIdAndDelete(req.params.id);res.json({ok:true});}));
 
 // ---------- CMS generic CRUD ----------
 const cms = { services: Service, portfolio: Portfolio, testimonials: Testimonial, faq: FAQ, banners: Banner };
 for (const [key, Model] of Object.entries(cms)) {
-  app.get(`/api/manager/${key}`, requireManager, async (req, res) => res.json(await Model.find().sort({ order: 1, createdAt: -1 })));
-  app.post(`/api/manager/${key}`, requireManager, async (req, res) => { const d = { ...req.body }; if (key === 'services' || key === 'portfolio') { d.features = cleanArray(d.features); d.technologies = cleanArray(d.technologies); d.media = cleanArray(d.media); d.results = cleanArray(d.results); } if (key === 'services') { d.slug = d.slug || slugify(d.title); d.deliverables = cleanArray(d.deliverables); d.designTypes = cleanArray(d.designTypes); d.offers = cleanArray(d.offers); d.packages = cleanPackages(d.packages); d.isDigitalTool = d.isDigitalTool === true || d.isDigitalTool === 'true'; const toolPath = cleanToolPath(d.toolUrl); if (toolPath === null) return res.status(400).json({ message: 'Tool launch URL must be a safe internal path beginning with /tools/.' }); d.toolUrl = toolPath; d.toolButtonText = String(d.toolButtonText || 'Try now').slice(0, 32); d.toolBadge = String(d.toolBadge || 'AVAILABLE NOW').slice(0, 32); d.toolAudience = String(d.toolAudience || '').slice(0, 120); } const item = await Model.create(d); res.status(201).json(item); });
-  app.put(`/api/manager/${key}/:id`, requireManager, async (req, res) => { const d = { ...req.body }; if (key === 'services' || key === 'portfolio') { d.features = cleanArray(d.features); d.technologies = cleanArray(d.technologies); d.media = cleanArray(d.media); d.results = cleanArray(d.results); } if (key === 'services') { d.slug = d.slug || slugify(d.title); d.deliverables = cleanArray(d.deliverables); d.designTypes = cleanArray(d.designTypes); d.offers = cleanArray(d.offers); d.packages = cleanPackages(d.packages); d.isDigitalTool = d.isDigitalTool === true || d.isDigitalTool === 'true'; const toolPath = cleanToolPath(d.toolUrl); if (toolPath === null) return res.status(400).json({ message: 'Tool launch URL must be a safe internal path beginning with /tools/.' }); d.toolUrl = toolPath; d.toolButtonText = String(d.toolButtonText || 'Try now').slice(0, 32); d.toolBadge = String(d.toolBadge || 'AVAILABLE NOW').slice(0, 32); d.toolAudience = String(d.toolAudience || '').slice(0, 120); } const item = await Model.findByIdAndUpdate(req.params.id, d, { new: true }); if (!item) return res.status(404).json({ message: 'Item not found.' }); res.json(item); });
-  app.delete(`/api/manager/${key}/:id`, requireManager, async (req, res) => { await Model.findByIdAndDelete(req.params.id); res.json({ ok: true }); });
+  app.get(`/api/manager/${key}`, requireManager, handled(async (req, res) => res.json(await Model.find().sort({ order: 1, createdAt: -1 }))));
+  app.post(`/api/manager/${key}`, requireManager, handled(async (req, res) => { const d = { ...req.body }; if (key === 'services' || key === 'portfolio') { d.features = cleanArray(d.features); d.technologies = cleanArray(d.technologies); d.media = cleanArray(d.media); d.results = cleanArray(d.results); } if (key === 'services') { d.slug = d.slug || slugify(d.title); d.deliverables = cleanArray(d.deliverables); d.designTypes = cleanArray(d.designTypes); d.offers = cleanArray(d.offers); d.packages = cleanPackages(d.packages); d.isDigitalTool = d.isDigitalTool === true || d.isDigitalTool === 'true'; const toolPath = cleanToolPath(d.toolUrl); if (toolPath === null) return res.status(400).json({ message: 'Tool launch URL must be a safe internal path beginning with /tools/.' }); d.toolUrl = toolPath; d.toolButtonText = String(d.toolButtonText || 'Try now').slice(0, 32); d.toolBadge = String(d.toolBadge || 'AVAILABLE NOW').slice(0, 32); d.toolAudience = String(d.toolAudience || '').slice(0, 120); } const item = await Model.create(d); res.status(201).json(item); }));
+  app.put(`/api/manager/${key}/:id`, requireManager, handled(async (req, res) => { const d = { ...req.body }; if (key === 'services' || key === 'portfolio') { d.features = cleanArray(d.features); d.technologies = cleanArray(d.technologies); d.media = cleanArray(d.media); d.results = cleanArray(d.results); } if (key === 'services') { d.slug = d.slug || slugify(d.title); d.deliverables = cleanArray(d.deliverables); d.designTypes = cleanArray(d.designTypes); d.offers = cleanArray(d.offers); d.packages = cleanPackages(d.packages); d.isDigitalTool = d.isDigitalTool === true || d.isDigitalTool === 'true'; const toolPath = cleanToolPath(d.toolUrl); if (toolPath === null) return res.status(400).json({ message: 'Tool launch URL must be a safe internal path beginning with /tools/.' }); d.toolUrl = toolPath; d.toolButtonText = String(d.toolButtonText || 'Try now').slice(0, 32); d.toolBadge = String(d.toolBadge || 'AVAILABLE NOW').slice(0, 32); d.toolAudience = String(d.toolAudience || '').slice(0, 120); } const item = await Model.findByIdAndUpdate(req.params.id, d, { returnDocument:'after' }); if (!item) return res.status(404).json({ message: 'Item not found.' }); res.json(item); }));
+  app.delete(`/api/manager/${key}/:id`, requireManager, handled(async (req, res) => { await Model.findByIdAndDelete(req.params.id); res.json({ ok: true }); }));
 }
-app.get('/api/manager/site', requireManager, async (req, res) => res.json(await Site.findOne({ key: 'main' }) || {}));
-app.put('/api/manager/site', requireManager, async (req, res) => {
+app.get('/api/manager/site', requireManager, handled(async (req, res) => res.json(await Site.findOne({ key: 'main' }) || {})));
+app.put('/api/manager/site', requireManager, handled(async (req, res) => {
   if (!dbReady) return res.status(503).json({ message: 'Database is not connected.' });
   const allowed = ['heroTitle','heroText','heroEyebrow','heroCtaLabel','heroCtaUrl','productsTitle','productsText','valueIntro','ecosystemTitle','ecosystemText','capabilitiesTitle','capabilitiesText','roadmapTitle','roadmapText','principlesTitle','contactTitle','contactText','pricingTitle','pricingText','footerText','email','whatsapp','phone','instagram','linkedin','youtube','github','announcement','aboutText','logoUrl','divisions','products','capabilities','principles','theme','sectionVisibility','seo','navigation'];
   const payload = {};
@@ -548,9 +569,9 @@ app.put('/api/manager/site', requireManager, async (req, res) => {
   for (const key of ['divisions','products','capabilities','principles','navigation']) if (payload[key] !== undefined && (!Array.isArray(payload[key]) || payload[key].length > 50)) return res.status(400).json({ message: `${key} must be an array with no more than 50 items.` });
   for (const key of ['theme','sectionVisibility','seo']) if (payload[key] !== undefined && (!payload[key] || typeof payload[key] !== 'object' || Array.isArray(payload[key]))) return res.status(400).json({ message: `${key} must be an object.` });
   if (payload.logoUrl && !String(payload.logoUrl).startsWith('/') && !/^https:\/\//i.test(payload.logoUrl)) return res.status(400).json({ message: 'Logo must use a site-relative path or HTTPS URL.' });
-  const updated = await Site.findOneAndUpdate({ key: 'main' }, { $set: payload, $setOnInsert: { key: 'main' } }, { upsert: true, new: true, runValidators: true });
+  const updated = await Site.findOneAndUpdate({ key: 'main' }, { $set: payload, $setOnInsert: { key: 'main' } }, { upsert: true, returnDocument:'after', runValidators: true });
   res.json(updated);
-});
+}));
 
 // ---------- Error / start ----------
 app.use('/api', (req, res) => res.status(404).json({ message: 'API route not found.' }));
@@ -558,12 +579,22 @@ app.use((err, req, res, next) => {
   if (err.code === 'CORS_ORIGIN_DENIED') return res.status(403).json({ message: 'Origin not allowed.' });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ message: 'Invalid JSON.' });
   if (err.type === 'entity.too.large') return res.status(413).json({ message: 'Request too large.' });
-  console.error('Unhandled request error.');
-  if (res.headersSent) return next(err);
+  if(err.status===415||err.status===413||err.name==='CastError'||err.name==='ValidationError'||err instanceof URIError)
+    return res.status([415,413].includes(err.status)?err.status:400).json({message:'Invalid request.'});
+  logger.error('handler_error',{requestId:req.requestId});
+  if (res.headersSent) return res.destroy();
   res.status(500).json({ message: 'Something went wrong on the server.' });
 });
 if (require.main === module) {
   const host = config.isProduction ? '0.0.0.0' : '127.0.0.1';
-  app.listen(PORT, host, () => console.log(`Creatarsh server running on ${host}:${PORT}`));
+  const server=app.listen(PORT,host,()=>logger.info('listening'));
+  server.requestTimeout=30000;
+  server.headersTimeout=10000;
+  server.maxRequestsPerSocket=200;
+  process.once('SIGTERM',()=>{
+    dbReady=false;
+    server.close(()=>mongoose.disconnect().catch(()=>logger.error('disconnect_failed')));
+    setTimeout(()=>process.exit(1),25000).unref();
+  });
 }
 module.exports = app;

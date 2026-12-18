@@ -28,6 +28,7 @@ async function change(repo,op,body) {
   const live=page?.live||0;
   if(op!=='preview') expect(body.base===live);
   if(op==='draft') {
+    ensure((page?.counter||0)<1000,429,'REVISION_LIMIT');
     const config=schema(body.config);
     compatible(config,enabled);
     expect(body.counter===(page?.counter||0));

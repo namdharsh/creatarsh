@@ -1,6 +1,12 @@
-# CREATARSH · Phase 5
+# CREATARSH · Phase 6
 
 The current website serves the corporate overview at / and the [Website Control Centre](docs/WEBSITE_CMS_MANAGER.md) at /manager/. Production release is blocked. Start with [implementation status](docs/IMPLEMENTATION_STATUS.md). Older phase reports, deployment notes and Flutter READMEs reflect other revisions and are historical references.
+
+## Operational readiness
+
+[Phase 6 setup and API](docs/PHASE_6.md) covers readiness, quotas, support and retention. Enable identity in an isolated development environment for **Support & data** at /workspace. An independently granted platform admin with a recent email confirmation can open **Support queue** and **Service health**. Production redaction and live billing are disabled. The legacy manager overview now shows website counts. Sensitive legacy operations require a mapped administrator and step-up. Old checkout and manual payment mutations are retired.
+
+Read the [incident, restore and rollback procedures](docs/OPERATIONS_RUNBOOK.md), [private review checklist](docs/OWNER_REVIEW.md) and [test evidence](docs/PHASE_6_TESTS.md) before assessing release readiness. 3–5 supervised pilots, measured delivery economics, hosted recovery and founder approval remain outstanding.
 
 ## Customer portal and studio
 
@@ -64,10 +70,14 @@ npm run test:operations
 npm run test:operations:browser
 npm run test:portal
 npm run test:portal:browser
+npm run test:reliability
+npm run test:care          # disposable replica, performance and encrypted restore
+npm run test:care:browser  # support, keyboard, manager and mobile
+npm run test:stage         # local prior, candidate and rollback, needs full Git history
 npm run inventory   # rewrites the two generated reference tables
 npm run verify      # includes inherited tests, currently exits 1
 ```
 
-The existing 72 server tests currently have **35 failures**. CI runs them and must remain red until the outstanding contracts are resolved. There is no separate JavaScript build or lint script. Read the [results](docs/TEST_BASELINE.md), [route/model inventory](docs/ROUTES_AND_MODELS.md), [client comparison](docs/CLIENT_API_MATRIX.md), [source inventory](docs/PLATFORM_BASELINE.md), [screenshots](docs/design/README.md), [decisions and migration strategy](docs/DECISIONS.md) and [release and rotation runbook](docs/RELEASE_SAFETY.md).
+The existing 72 server tests currently have **34 failures**. CI runs them and must remain red until the outstanding contracts are resolved. There is no separate JavaScript build or lint script. Read the [results](docs/PHASE_6_TESTS.md), [route/model inventory](docs/ROUTES_AND_MODELS.md), [client comparison](docs/CLIENT_API_MATRIX.md), [source inventory](docs/PLATFORM_BASELINE.md), [screenshots](docs/design/README.md), [decisions and migration strategy](docs/DECISIONS.md) and [release and rotation runbook](docs/RELEASE_SAFETY.md).
 
-The only canonical web origin is https://creatarsh.in. Existing /api paths are compatibility routes. Identity mode adds 39 method/path pairs under /api/v1. Storefront mode adds another five. No live payments, deployments, commercial changes or migrations are authorized by this document.
+The only canonical web origin is https://creatarsh.in. Existing /api paths are compatibility routes. Identity mode adds 50 method/path pairs under /api/v1. Storefront mode adds another five. No live payments, deployments, commercial changes or migrations are authorized by this document.

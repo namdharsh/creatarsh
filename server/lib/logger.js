@@ -1,36 +1,35 @@
-const REDACT_KEYS = /authorization|cookie|password|secret|token|mongodb_uri|razorpay|api[_-]?key/i;
-function redact(value, key = '') {
-  if (REDACT_KEYS.test(key)) return '[REDACTED]';
-  if (Array.isArray(value)) return value.map((item) => redact(item));
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redact(v, k)]));
-  }
+'use strict';
+const {randomUUID}=require('node:crypto');
+const privateKey=/authorization|cookie|password|secret|token|mongo|razorpay|api[_-]?key|email|phone|address|^ip$|agent|url|path|body|headers|query|params|signature|stack|message|payload|session/i;
+function redact(value,key='',depth=0) {
+  if(depth>6||privateKey.test(key)) return '[REDACTED]';
+  if(typeof value==='string'&&/https?:|mongodb|bearer |@|eyJ[a-zA-Z0-9_-]{12}/i.test(value)) return '[REDACTED]';
+  if(Array.isArray(value)) return value.slice(0,20).map(item=>redact(item,'',depth+1));
+  if(value&&typeof value==='object') return Object.fromEntries(
+    Object.entries(value).slice(0,32).map(([k,v])=>[k,redact(v,k,depth+1)]));
   return value;
 }
-function log(level, message, fields = {}) {
-  const entry = { timestamp: new Date().toISOString(), level, message, ...redact(fields) };
-  const line = JSON.stringify(entry);
-  if (level === 'error') console.error(line);
-  else if (level === 'warn') console.warn(line);
-  else console.log(line);
+// Only bounded server-generated metadata crosses the logging boundary.
+function log(level,event,fields={}) {
+  const entry={timestamp:new Date().toISOString(),level,event:/^[a-z_]{1,48}$/.test(event)?event:'event'};
+  if(/^[a-f0-9-]{36}$/.test(fields.requestId)) entry.requestId=fields.requestId;
+  if(['GET','POST','PATCH','DELETE','PUT','HEAD','OPTIONS'].includes(fields.method)) entry.method=fields.method;
+  for(const name of ['statusCode','durationMs','count','inflight']) {
+    if(Number.isSafeInteger(fields[name])) entry[name]=fields[name];
+  }
+  if(['site','legacy','identity','tenant','payment','cms','health','platform'].includes(fields.area)) entry.area=fields.area;
+  const output=JSON.stringify(entry);
+  if(level==='error') console.error(output);
+  else if(level==='warn') console.warn(output);
+  else console.log(output);
 }
-const logger = {
-  info: (message, fields) => log('info', message, fields),
-  warn: (message, fields) => log('warn', message, fields),
-  error: (message, fields) => log('error', message, fields),
-  debug: (message, fields) => { if (process.env.NODE_ENV !== 'production') log('debug', message, fields); },
-  redact,
+const logger={redact};
+for(const level of ['info','warn','error','debug']) logger[level]=(event,data)=>{
+  if(level!=='debug'||process.env.NODE_ENV!=='production') log(level,event,data);
 };
-function requestLogger(req, res, next) {
-  const startedAt = Date.now();
-  const requestId = req.headers['x-request-id'] && /^[a-zA-Z0-9._-]{1,100}$/.test(req.headers['x-request-id'])
-    ? req.headers['x-request-id'] : require('crypto').randomUUID();
-  req.requestId = requestId;
-  res.setHeader('X-Request-Id', requestId);
-  res.on('finish', () => logger.info('http_request', {
-    requestId, method: req.method, path: String(req.originalUrl || req.url).split('?')[0],
-    statusCode: res.statusCode, durationMs: Date.now() - startedAt,
-  }));
+function requestLogger(req,res,next) {
+  req.requestId=randomUUID();
+  res.setHeader('X-Request-Id',req.requestId);
   next();
 }
-module.exports = { logger, requestLogger, redact };
+module.exports={requestLogger,logger,redact};

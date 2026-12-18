@@ -24,7 +24,7 @@ function install(app, config, connection, directory) {
     prepare().then(()=>annual && require('../annual/models').prepare())
       .then(()=>operations && require('../operations/models').prepare())
       .then(()=>portal && require('../portal/models').prepare())
-      .then(()=>store?.prepare(config,connection)).then(()=>{ready=true;}).catch(()=>console.error('Identity setup failed. Check replica set and unique indexes.'));
+      .then(()=>store?.prepare(config,connection,app.locals.monitor)).then(()=>{ready=true;}).catch(()=>app.locals.monitor.alert('setup_failed',{area:'identity'}));
   });
   const enabled=()=>ready && connection.readyState===1;
   app.get(['/workspace','/login','/register','/account','/forgot-password','/reset-password','/verify-email'],(req,res)=>{
@@ -135,6 +135,7 @@ function install(app, config, connection, directory) {
     challenge=>mail(challenge.to,'elevate',challenge.raw),[authLimit]);
   secure('post','/platform/confirm','platform access + email',(ctx,req)=>accounts.confirm(ctx,req.body,Boolean(store)),null,[authLimit]);
   secure('get','/platform/audit','platform admin + step-up',accounts.platformEvents);
+  require('../care/routes').install(secure,app,config);
   annual?.install(secure);
   operations?.install(secure);
   portal?.install({app,enabled,secure,mail});

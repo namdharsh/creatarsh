@@ -84,3 +84,13 @@ Local Chromium captures from the isolated pilot using synthetic records and two 
 | Linked customer | [Desktop](phase5/desktop-customer.png) | [Mobile](phase5/mobile-customer.png) |
 | Customization and preview | [Desktop](phase5/desktop-studio.png) | [Mobile](phase5/mobile-studio.png) |
 | Customer desk | [Desktop](phase5/desktop-desk.png) | [Mobile](phase5/mobile-desk.png) |
+
+## Phase 6
+
+Run `npm run test:care:browser` on a disposable replica with Playwright and Chromium. Synthetic desktop and mobile evidence covers labelled controls, keyboard submission, focus visibility, announcements, role-dependent navigation and queue responses. This is targeted testing, not an accessibility certification.
+
+| View | 1440 × 960 | 390 × 844 |
+|---|---|---|
+| Support and data | [Desktop](phase6/desktop-requests.png) | [Mobile](phase6/mobile-requests.png) |
+| Elevated support queue | [Desktop](phase6/desktop-queue.png) | [Mobile](phase6/mobile-queue.png) |
+| Manager content overview | [Desktop](phase6/desktop-manager.png) | [Mobile](phase6/mobile-manager.png) |

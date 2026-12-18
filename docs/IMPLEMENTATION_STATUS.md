@@ -1,30 +1,36 @@
-# CREATARSH · Phase 5 release
+# CREATARSH · Phase 6 release candidate
 
-**Local pilot gate PASS. Production remains blocked.** The starting checkout and GitHub main matched 41c3bcc. The [Phase 4 gate](PHASE_4_STATUS.md) and operations suite passed before edits. The master plan file was absent, so this work follows the founder’s direct Phase 5 brief. The earlier 35 server failures and two critical advisories remain.
+**Production gate BLOCKED.** The local Phase 6 functional checks passed. The overall suite and external gates are still open. Work stops at Phase 6.
 
-## Acceptance and test record
+The starting checkout and origin/main matched 3de3538baec604e112e6f3cad0ce6eec40af1dff. The [Phase 5 local gate](PHASE_5_STATUS.md) and portal integration suite passed before editing. The master plan file was absent, so the direct Phase 6 brief supplied the scope. Baseline issues included 35 failing server contracts and two critical package findings.
 
-| Check | Result | Observed |
+## Acceptance checklist
+
+| Check | Result | Evidence |
 |---|---|---|
-| Root install from Git index | PASS | npm ci --ignore-scripts --no-audit --no-fund installed 109 packages |
-| npm run inventory | PASS | 22 portal API calls matched, one published page route and five new models. Historical corporate client inventory still has 77 unmatched rows |
-| npm run check:syntax | PASS | Checked 108 JavaScript files |
-| npm run test:portal | PASS | Disposable MongoDB replica set, /ready 200. Two tenant configurations, private drafts, platform step-up, script and invalid field denial, scoped versions and slug conflict |
-| Rollback and compatibility | PASS | Disabled dependency blocked rollback without changing live state. Restoring the dependency allowed exact configuration restoration as a new version. Stale submissions failed |
-| Relationship privacy | PASS | Wrong account, expired, replaced and replayed proof, delivery failure, unlinked contact, altered link and nested item IDs, forbidden modules, revoked and changed email access rejected. Only own invoices visible |
-| Personal files | PASS | Personal note text download available to owner. Selected tenant owner, owner in personal view and platform admin denied another identity’s file |
-| Workflow and notifications | PASS | Orders use catalogue snapshots. Invalid transition and duplicate appointment acceptance blocked. In-app approval, duplicate prevention, opt-out, reporting and audit tested |
-| npm run test:portal:browser | PASS | Desktop and mobile with separate owner and customer sessions. Page, draft, publish, invite, claim, invoice, support, notice and restore |
-| Regression runs | PASS | npm run test:operations, npm run test:operations:browser, npm run test:identity, npm run test:annual and npm run test:storefront |
-| npm run verify | FAIL | Earlier checks passed. Existing server suite returned 72 tests, 37 passed and the same 35 named failures as Phase 4 |
-| npm audit --omit=dev --json | FAIL | Two critical findings for mongodb and mongoose. No runtime package or lockfile changes |
-| Release review | PASS | git diff --cached --check and staged private-value, credential-pattern and path scans found no flags |
-| External mail, real payment provider, live business activation | NOT RUN | Synthetic inbox, provider responses and customer data only. No production migration or manual deployment |
+| Reproducible install, inventory, syntax and environment | PASS | Root clean install added 108 packages. 118 JS files checked. 45 workspace calls matched 50 opt-in identity API pairs. The broader historical matrix still has 77 unmatched rows. |
+| Runtime dependency review | PASS | Mongoose 9.13.6 and MongoDB driver 7.9.1. Both lockfile audits returned zero findings. Reassess before rollout. |
+| Auth, tenant, file, payment and CMS regression | PASS | Disposable replica set, loopback mail, synthetic gateway, media fixtures, CSRF, recovery, revocation, foreign IDs, signed events, replay, unavailable provider, content approval and rollback |
+| Support queue, export and retention | PASS | Isolated personal and business cases, mapped step-up checks, denied cross-tenant updates, attachment download, quota, revision conflicts, hold and test-only redaction |
+| Monitoring and failure handling | PASS | Seven reliability tests including log redaction, alerts, limits, secure headers, failed ping, storage failure and arithmetic. Disconnect kept liveness at 200 and readiness at 503. |
+| Keyboard and browser flows | PASS | Six desktop/mobile suites. Support labels, focus, live feedback, download, mobile menu and limited manager navigation checked. See [screenshots](design/README.md#phase-6). |
+| Local performance | PASS | 30 serial requests per path. p95 liveness 1.66 ms, readiness 2.52 ms and authorized tenant queue 15.28 ms. Zero request errors in the measured runs. |
+| Encrypted synthetic restore | PASS | 48 collections, 124 documents, 113 indexes. Backup 65 ms. Restore and verification 2,564 ms. Tampering rejected. Digests matched. |
+| Local staging and rollback rehearsal | PASS | Prior application → candidate → prior application. Patched dependencies throughout. Readiness, data canary and anonymous access verified. |
+| npm run verify | FAIL | Final server suite 72 tests, 38 passed, 34 failed. One inherited finance authorization check was resolved. Remaining failures all existed at baseline. |
+| Release content review | PASS | Staged diff whitespace, tracked paths, known private values and credential patterns checked. No flagged files. No ZIP produced. |
+| All critical defects independently closed | NOT RUN | No such sign-off. Triage remaining legacy security contracts and verify the deployed environment. |
+| Hosted staging, capacity, backup recovery, paging and provider checks | NOT RUN | Only isolated local drills executed. Live payment enablement is outside scope. |
+| Owner and specialist decisions, explicit production approval | NOT RUN | [Draft review packet](OWNER_REVIEW.md) prepared. No approved terms or compliance claim. |
+| 3–5 supervised businesses and measured delivery economics | NOT RUN | No founder evidence supplied. Synthetic fixtures are excluded. The private offline calculator has unit coverage only. |
 
-## Release scope and handoff
+[Commands and observed output](PHASE_6_TESTS.md) include all failure names. [Setup, API contracts, limits and compatibility](PHASE_6.md) explain how to reproduce the results. [Migration, incident and rollback runbook](OPERATIONS_RUNBOOK.md) covers the two additive collections, manager reauthentication, retained data and protected rollback.
 
-Changed server/portal, identity routing and email, annual entitlement reuse in operations, customer email change controls, workspace HTML, JS and CSS, environment examples, test scripts, fixtures, generated inventories and documentation. Existing contact email changes now require an owner and advance an epoch. No legacy account or contact was automatically linked.
+## Change map
 
-Use the [Phase 5 guide](PHASE_5.md) for local setup, permissions, complete API and schema, activation, migration and rollback. See [architecture](DECISIONS.md), [route and model inventory](ROUTES_AND_MODELS.md#phase-5-portal-and-studio), [client calls](CLIENT_API_MATRIX.md#phase-5-portal-and-studio) and [screenshots](design/README.md#phase-5).
+* server/server.js, config, middleware and logger implement resource limits, active probes, alerts, headers, safe errors, legacy authorization, customer export and payment route retirement.
+* server/care, identity, portal, storefront, annual and operations contain the scoped queue, step-up controls, audits, quotas, scheduling alerts and Mongoose compatibility updates.
+* customer/workspace.html, workspace and care JS, workspace CSS and manager JS and CSS provide support, review and accessible navigation. The corporate homepage remains the default. The new support UI is available under /workspace when identity is enabled.
+* Both manifests, both lockfiles and both environment examples, ignore rules, inventory generator, scripts/pilot-economics.js, tests, generated API and model tables, design references and the operational docs are included.
 
-PORTAL_ENABLED defaults to 0. An enabled local pilot still requires the Phase 4 gate and explicit tenant publication. Roll back by disabling the flag and restarting while retaining data. Main branch automation may deploy code independently. Before production, resolve the inherited test and dependency blockers, review retention, consent and commercial terms, validate real mail and the sandbox separately, and assess pagination at higher volume. No subsequent phase started.
+The next action is release review within Phase 6. Resolve the CI failures or formally reconcile retired requirements, validate hosting and monitoring, obtain independent specialist reviews, collect supervised pilot evidence and obtain explicit founder authorization. No subsequent phase or manual deployment has been initiated.

@@ -48,8 +48,9 @@ function history(before,tx) {
   return Revision.find(before?{number:{$lt:before}}:{}).select('-site -__v').sort({number:-1}).limit(30).session(tx).lean();
 }
 async function append(tx,base,values) {
-  const state=await Head.findOneAndUpdate({_id:key,live:base},{$inc:{sequence:1}},{session:tx,new:true});
+  const state=await Head.findOneAndUpdate({_id:key,live:base},{$inc:{sequence:1}},{session:tx,returnDocument:'after'});
   ensure(state,409,'STALE_BASE');
+  if(values.status==='draft') ensure(state.sequence<=5000,429,'REVISION_LIMIT');
   return new Revision({...values,base,number:state.sequence}).save({session:tx});
 }
 async function activate(doc,tx) {

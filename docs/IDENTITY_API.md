@@ -2,6 +2,8 @@
 
 All paths below are relative to `/api/v1`. They require `IDENTITY_ENABLED=1`, a ready database and the same application origin. See the [registered methods and schemas](ROUTES_AND_MODELS.md#phase-1-workspace) and [client comparison](CLIENT_API_MATRIX.md). The production origin is `https://creatarsh.in`.
 
+See [Phase 6 support contracts](PHASE_6.md#api-contracts) for the personal and business queues, scoped downloads, retention review and elevated operational counters. Accounts have a maximum of ten current sessions. New logins evict older sessions.
+
 ## Session protocol
 
 1. Fetch `GET /session` with same-origin credentials. Anonymous clients receive `{user:null, csrf}` and an HttpOnly cookie. Signed-in clients receive `{csrf, user:{id,name,email,platformRole}, sessionId, expiresAt, businessId, businesses:[{id,name,role}]}`. A null businessId selects personal space. The session ID is a public management identifier. It cannot authenticate requests.
