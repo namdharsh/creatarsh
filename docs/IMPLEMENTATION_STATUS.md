@@ -2,7 +2,7 @@
 
 ## Public website redesign
 
-The [multipage website and test report](PUBLIC_WEBSITE.md) cover the glass design, dedicated URLs, Manager content and local verification on top of ff6897c. [Screenshots](design/README.md) include the new desktop and mobile layouts. No account, billing, tenancy or production feature flags changed. Public browser checks passed. The full verification command still fails on the same 34 historical server contracts. Production approval and the Phase 6 external gates remain open.
+The [multipage website and test report](PUBLIC_WEBSITE.md) cover the glass design, dedicated URLs, Manager content and local verification on top of ff6897c. [Screenshots](design/README.md) include the new desktop and mobile layouts. The public domain served static files from customer/ during verification. Commit 25c1a0f adds complete pre-rendered pages for that host. Its public content and health API requests returned 404. Contact uses the existing public email and phone there. The Express version retains CMS and database enquiries. No account, billing, tenancy or production feature flags changed. Public browser checks passed. The full verification command still fails on the same 34 historical server contracts. Production approval and the Phase 6 external gates remain open.
 
 ## Phase 6 release candidate
 

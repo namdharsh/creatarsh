@@ -1,6 +1,6 @@
 # CREATARSH
 
-The [public site](docs/PUBLIC_WEBSITE.md) includes dedicated Services, Products, Tools, About and Contact pages. View the [desktop and mobile screenshots](docs/design/README.md) or edit corporate content through the [Website Control Centre](docs/WEBSITE_CMS_MANAGER.md) at /manager/. The Phase 6 production gate remains blocked. Start with [implementation status](docs/IMPLEMENTATION_STATUS.md). Older phase reports, deployment notes and Flutter READMEs reflect other revisions and are historical references.
+The [public site](docs/PUBLIC_WEBSITE.md) includes dedicated Services, Products, Tools, About and Contact pages. View the [desktop and mobile screenshots](docs/design/README.md) for layout examples. The current static host serves pre-rendered files under customer/. Use `npm run render:public` after changing the templates or built-in copy and commit the results. The [Website Control Centre](docs/WEBSITE_CMS_MANAGER.md) edits the database-backed Express site only. The Phase 6 production gate remains blocked. Start with [implementation status](docs/IMPLEMENTATION_STATUS.md). Older phase reports, deployment notes and Flutter READMEs reflect other revisions and are historical references.
 
 ## Operational readiness
 
@@ -54,6 +54,7 @@ Open [home](http://127.0.0.1:5000/) or [manager](http://127.0.0.1:5000/manager/)
 
 ```sh
 npm run check:syntax
+npm run check:public
 npm run test:tools
 npm run test:resume
 npm run test:phase0
