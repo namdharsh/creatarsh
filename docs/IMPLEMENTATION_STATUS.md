@@ -1,4 +1,10 @@
-# CREATARSH · Phase 6 release candidate
+# CREATARSH implementation status
+
+## Public website redesign
+
+The [multipage website and test report](PUBLIC_WEBSITE.md) cover the glass design, dedicated URLs, Manager content and local verification on top of ff6897c. [Screenshots](design/README.md) include the new desktop and mobile layouts. No account, billing, tenancy or production feature flags changed. Public browser checks passed. The full verification command still fails on the same 34 historical server contracts. Production approval and the Phase 6 external gates remain open.
+
+## Phase 6 release candidate
 
 **Production gate BLOCKED.** The local Phase 6 functional checks passed. The overall suite and external gates are still open. Work stops at Phase 6.
 

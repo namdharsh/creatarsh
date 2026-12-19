@@ -13,6 +13,7 @@ const { setTimeout: sleep } = require('node:timers/promises');
 const secret = () => randomBytes(32).toString('hex');
 const mongoose = createRequire(require.resolve('../server/server'))('mongoose');
 
+const publicSite=process.argv.includes('--public');
 const phase6=process.argv.includes('--phase6');
 const phase5=phase6||process.argv.includes('--phase5');
 const phase4=phase5||process.argv.includes('--phase4');
@@ -59,6 +60,7 @@ async function run() {
     });
     const messages=[];
     let httpPort=0;
+    if(publicSite) {httpPort=await availablePort();process.env.PORT=String(httpPort);}
     if (phase1) {
       const client=new mongoose.mongo.MongoClient(process.env.MONGODB_URI+'?directConnection=true');
       try {
@@ -125,6 +127,11 @@ async function run() {
       return;
     }
     await check('/ready',200);
+    if(publicSite){
+      const {token}=await check('/api/manager/login',200,{username:'demo-manager',password});
+      await require('./public-browser').run(base,token,mongoose);
+      return;
+    }
     await check('/api/public/content',200);
     assert.ok((await check('/api/public/tools',200)).count > 0);
     assert.ok((await check('/api/public/pricing',200)).packages.length > 0);
@@ -167,7 +174,7 @@ async function run() {
   }
 }
 run().catch(error => {
-  if (phase1) console.error(String(error.stack).split('\n').filter(l=>l.includes(' at ') && l.includes('/tests/')).slice(0,4));
+  if (phase1||publicSite) console.error(String(error.stack).split('\n').filter(l=>l.includes(' at ') && l.includes('/tests/')).slice(0,4));
   console.error('Local integration failed. Check mongod on PATH and the last reported step.', error.code || error.name);
   process.exitCode = 1;
 });

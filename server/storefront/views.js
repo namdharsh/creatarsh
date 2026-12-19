@@ -1,6 +1,7 @@
 'use strict';
 const {ensure}=require('../identity/validation');
 const {pathFor,pathsFor,prefixes,tools}=require('./schema');
+const {scene}=require('../corporate/art');
 const canonical='https://creatarsh.in';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const names={products:'Product',industries:'Industry',tools:'Tool',plans:'Plan',pages:'Page',policies:'Policy'};
@@ -24,8 +25,8 @@ function layout(title,description,url,body,preview=false) {
   <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}">
   ${meta}${!url||preview||url==='/search'?'<meta name="robots" content="noindex, nofollow">':''}
   <link rel="icon" href="/assets/creatarsh-logo.png"><link rel="stylesheet" href="/css/foundation.css">
-  <link rel="stylesheet" href="/css/storefront.css"><script src="/js/storefront.js" defer></script></head>
-  <body>${body}</body></html>`;
+  <link rel="stylesheet" href="/css/storefront.css"><link rel="stylesheet" href="/css/glass.css"><script src="/js/glass.js" defer></script><script src="/js/storefront.js" defer></script></head>
+  <body class="storefront">${body}</body></html>`;
 }
 function price(item) {
   if (item.price!=='Annual INR') return esc(item.price);
@@ -61,7 +62,9 @@ function render(data,url,query='',preview=0) {
     ${preview?`<div class="preview">Private preview · Revision ${preview} · <a href="/admin">Return to editor</a></div>`:''}
     ${data.banners.map(b=>`<div class="banner">${esc(b.title)} <a href="${href(b.path)}">${esc(b.label)}</a></div>`).join('')}
     <header class="mast"><div class="shell flex"><a class="brand" href="${href('/')}"><img width="38" height="38" alt="" src="/assets/creatarsh-logo.png">CREATARSH</a>
-    <nav id="primary" aria-label="Main">${data.navigation.map(n=>`<a href="${href(n.path)}" ${url===n.path?'aria-current="page"':''}>${esc(n.label)}</a>`).join('')}</nav>
+    <nav id="primary" aria-label="Main">${data.navigation.map(n=>`<a href="${href(n.path)}" ${url===n.path?'aria-current="page"':''}>${esc(n.label)}</a>`).join('')}
+    ${preview?'':'<a href="/services">Services</a>'}
+    ${pages.has('/pages/about')&&!data.navigation.some(n=>n.path==='/pages/about')?`<a href="${href('/pages/about')}">About</a>`:''}</nav>
     <div class="cluster"><a class="icon" href="${href('/search')}" aria-label="Search">${icon('search')}</a>
     <a class="account" aria-label="My account" href="/dashboard">${icon('user')}<span>My account</span></a>
     <button class="icon menu" aria-label="Toggle navigation" aria-controls="primary" aria-expanded="false">${icon('menu')}</button></div>
@@ -75,7 +78,7 @@ function render(data,url,query='',preview=0) {
     content=`<section class="hero"><div class="hero-copy"><span class="kicker">${esc(home.eyebrow)}</span>
       <h1>${esc(home.title)} <span>${esc(home.accent)}</span></h1><p>${esc(home.summary)}</p>
       <div class="cluster">${cta(home)}<a class="button light" href="${href(home.secondaryPath)}">${esc(home.secondaryLabel)}</a></div></div>
-      ${image(home.media,'hero-art')||'<img class="hero-art" src="/assets/collection.svg" alt="" width="520" height="420">'}</section>
+      ${image(home.media,'hero-art')||scene}</section>
       <section class="featured"><div class="flex"><h2>${esc(home.featured)}</h2><a class="more" href="${href('/products')}">${esc(home.allLabel)} ${icon('arrow')}</a></div>
       ${grid(collection('products').slice(0,3))}</section>`;
   } else if (data.headings.some(h=>h.path===url)) {

@@ -1,104 +1,56 @@
-(() => {
-  const toggle = document.querySelector('.menu-toggle');
-  const nav = document.querySelector('.nav');
-  if (toggle && nav) {
-    toggle.addEventListener('click', () => {
-      const opened = nav.classList.toggle('open');
-      toggle.setAttribute('aria-expanded', String(opened));
-      toggle.setAttribute('aria-label', opened ? 'Close navigation' : 'Open navigation');
-      toggle.textContent = opened ? '×' : '☰';
-    });
-    const close=()=>{
-      toggle.setAttribute('aria-label','Open navigation');
-      nav.classList.remove('open');
-      toggle.setAttribute('aria-expanded', 'false');
-      toggle.textContent = '☰';
-    };
-    nav.addEventListener('click',e=>{if(e.target.closest('a')) close();});
-    document.addEventListener('keydown',e=>{
-      if(e.key==='Escape'&&nav.classList.contains('open')) {close();toggle.focus();}
-    });
+'use strict';
+(()=>{
+  const links={home:'/',products:'/products',ecosystem:'/ecosystem',about:'/about',contact:'/contact',capabilities:'/services'};
+  const hash=location.hash.slice(1);
+  if(location.pathname==='/') {
+    if(hash!=='home'&&Object.hasOwn(links,hash)) return location.replace(links[hash]);
+    if(/^division-[a-z0-9-]+$/.test(hash)) return location.replace('/ecosystem#'+hash);
   }
-  const previews=document.querySelectorAll('.sample-tabs button');
-  for(const button of previews) button.addEventListener('click',()=>{
-    for(const item of previews) {
-      item.setAttribute('aria-pressed',String(item===button));
-      document.getElementById(item.getAttribute('aria-controls')).hidden=item!==button;
+  const toggle=document.querySelector('.menu-toggle'),nav=document.querySelector('#main-nav');
+  function menu(open) {
+    toggle.setAttribute('aria-expanded',String(open));
+    toggle.setAttribute('aria-label',open?'Close navigation':'Open navigation');
+    nav.classList.toggle('open',open);
+    if(open) nav.querySelector('a')?.focus();
+  }
+  toggle.addEventListener('click',()=>menu(!nav.classList.contains('open')));
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&nav.classList.contains('open')) {menu(false);toggle.focus();}
+  });
+  document.addEventListener('click',e=>{if(!toggle.contains(e.target)) menu(false);});
+  document.addEventListener('focusin',e=>{if(!nav.contains(e.target)&&e.target!==toggle) menu(false);});
+  const buttons=document.querySelectorAll('.sample-tabs button');
+  for(const button of buttons) button.addEventListener('click',()=>{
+    for(const row of buttons){
+      row.setAttribute('aria-pressed',String(row===button));
+      document.getElementById(row.getAttribute('aria-controls')).hidden=row!==button;
     }
   });
-
-
-  // Public CMS hydration: homepage content is managed from the authenticated Manager workspace.
-  const safeUrl = value => { try { const u = new URL(value, location.origin);
-    if (u.username||u.password) return '/#contact';
-    if (u.hostname.endsWith('.creatarsh.in')) return '/#contact';
-    return ['http:','https:'].includes(u.protocol) ? u.href : '#'; } catch { return '#'; } };
-  const setText = (selector, value) => { const el=document.querySelector(selector); if(el && typeof value==='string' && value.trim()) el.textContent=value; };
-  const renderCollection = (selector, items, renderer) => { const el=document.querySelector(selector); if(el && Array.isArray(items) && items.length) el.innerHTML=items.map(renderer).join(''); };
-  fetch('/api/public/content').then(r=>r.ok?r.json():null).then(data=>{
-    const s=data?.site; if(!s)return;
-    if(s.seo?.title)document.title=s.seo.title;
-    if(s.seo?.description){const meta=document.querySelector('meta[name="description"]');if(meta)meta.content=s.seo.description;}
-    if(s.logoUrl){document.querySelectorAll('.brand-logo,.art-core img,.roadmap-center img').forEach(img=>img.src=safeUrl(s.logoUrl));}
-    const hero=document.querySelector('.hero h1');if(hero&&s.heroTitle){const parts=s.heroTitle.split('\n');hero.innerHTML=parts.map((x,i)=>i===parts.length-1?`<em>${x.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</em>`:x.replace(/[&<>"']/g,'')).join('<br>');}
-    const cta=document.querySelector('.demo-cta');
-    if(cta && s.heroCtaUrl && s.heroCtaLabel) {
-      cta.href=safeUrl(s.heroCtaUrl);
-      cta.textContent=s.heroCtaLabel;
+  const form=document.getElementById('contactForm');
+  if(form) form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const submit=form.querySelector('button'),status=form.querySelector('[role=status]');
+    if(submit.disabled) return;
+    const data=Object.fromEntries(new FormData(form));
+    status.classList.remove('error');
+    if(!data.name.trim()||!data.requirements.trim()) {
+      status.textContent='Please enter your name and message.';
+      return;
     }
-    setText('.hero-description',s.heroText);setText('.hero .eyebrow',s.heroEyebrow);setText('.about-inner>p:last-child',s.aboutText);setText('.ecosystem .section-heading h2',s.ecosystemTitle);setText('.ecosystem .section-note',s.ecosystemText);setText('.capabilities .section-heading h2',s.capabilitiesTitle);setText('.capabilities .section-note',s.capabilitiesText);setText('.roadmap-heading h2',s.roadmapTitle);setText('.roadmap-heading>p:last-child',s.roadmapText);setText('.principles-inner>div:first-child h2',s.principlesTitle);setText('.contact-panel h2',s.contactTitle);setText('.contact-copy',s.contactText);setText('.footer-description',s.footerText);
-    renderCollection('.division-grid',s.divisions,(x,i)=>`<a id="division-${String(x.slug||x.name||'').toLowerCase().replace(/[^a-z0-9]+/g,'-')}" class="division-card" href="${safeUrl(x.url||'#')}" rel="noopener"><span class="division-no">${String(i+1).padStart(2,'0')}</span><span class="division-icon">${String(x.icon==='↗'?'→':x.icon||'✦').slice(0,8).replace(/[&<>]/g,'')}</span><h3>${String(x.name||'').replace(/[&<>]/g,'')}</h3><p>${String(x.description||'').replace(/[&<>]/g,'')}</p><span class="division-foot">${String(x.slug||x.name||'').replace(/[&<>]/g,'').toUpperCase()} <b>→</b></span></a>`);
-    renderCollection('.product-list',s.products,(x,i)=>`<article class="product-row"><div class="product-number">${String(i+1).padStart(2,'0')}</div><div class="product-main"><span class="product-category">${String(x.category||'PRODUCT').replace(/[&<>]/g,'')}</span><h3>${String(x.name||'').replace(/[&<>]/g,'')}</h3><p>${String(x.description||'').replace(/[&<>]/g,'')}</p></div><span class="status status-progress">${String(x.status||'In progress').replace(/[&<>]/g,'')}</span></article>`);
-    renderCollection('.capability-grid',s.capabilities,(x)=>`<article class="capability-card cap-${String(x.tone||'violet').replace(/[^a-z-]/g,'')}"><span class="cap-kicker">${String(x.tag||'EXPLORE').replace(/[&<>]/g,'')}</span><div class="cap-graphic"><b>${String(x.icon||'✦').replace(/[&<>]/g,'')}</b><i></i><i></i><i></i></div><h3>${String(x.title||'').replace(/[&<>]/g,'')}</h3><p>${String(x.description||'').replace(/[&<>]/g,'')}</p><span class="cap-link">EXPLORE / BUILD / EVOLVE</span></article>`);
-    renderCollection('.principle-list',s.principles,(x,i)=>`<div><span>${String(i+1).padStart(2,'0')}</span><section><h3>${String(x.title||'').replace(/[&<>]/g,'')}</h3><p>${String(x.description||'').replace(/[&<>]/g,'')}</p></section></div>`);
-    if(s.productsTitle)setText('.products .section-heading h2',s.productsTitle);if(s.productsText)setText('.products .section-note',s.productsText);if(s.valueIntro)setText('.intro-content h2',s.valueIntro);
-    const theme=s.theme||{};const rootStyle=document.documentElement.style;for(const [k,v] of Object.entries({ '--cms-accent':theme.accent,'--cms-secondary':theme.secondary,'--cms-glass':theme.surface,'--cms-background':theme.background,'--cms-text':theme.text }))if(typeof v==='string'&&/^#[a-f0-9]{6}([a-f0-9]{2})?$/i.test(v))rootStyle.setProperty(k,v);if(Number.isFinite(Number(theme.glassBlur)))rootStyle.setProperty('--cms-blur',`${Math.max(0,Math.min(40,Number(theme.glassBlur)))}px`);
-    for(const [key,visible] of Object.entries(s.sectionVisibility||{})){const section=document.getElementById(key)||document.querySelector(`[data-cms-section="${key}"]`)||document.querySelector(`.${key}-section`);if(section)section.hidden=visible===false;}
-    if(s.navigation?.length){const nav=document.querySelector('.nav');if(nav)nav.innerHTML=s.navigation.map(n=>`<a href="${safeUrl(n.url||'#')}">${String(n.label||'').replace(/[&<>]/g,'')}</a>`).join('');}
-    nav?.querySelector('a[href$="#contact"]')?.classList.add('nav-contact');
-    if(s.email){document.querySelectorAll('a[href^="mailto:"]').forEach(a=>a.href=`mailto:${s.email}`)}
-  }).catch(()=>{});
-
-
-  // Creatarsh motion system: progressive enhancement with reduced-motion support.
-  const motionReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!motionReduced) {
-    const progress = document.createElement('div'); progress.className='motion-progress'; document.body.appendChild(progress);
-    const header=document.querySelector('.site-header'); let scrollTick=false;
-    const updateScroll=()=>{const max=document.documentElement.scrollHeight-window.innerHeight;progress.style.transform=`scaleX(${max>0?window.scrollY/max:0})`;if(header)header.classList.toggle('is-scrolled',window.scrollY>24);scrollTick=false;};
-    window.addEventListener('scroll',()=>{if(!scrollTick){requestAnimationFrame(updateScroll);scrollTick=true;}},{passive:true});updateScroll();
-  }
-
-  const year = document.getElementById('year');
-  if (year) year.textContent = new Date().getFullYear();
-
-  const form = document.getElementById('contactForm');
-  const message = document.getElementById('formMessage');
-  if (form) {
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
-      const button = form.querySelector('button[type="submit"]');
-      const payload = Object.fromEntries(new FormData(form).entries());
-      payload.projectType = 'Corporate enquiry';
-      button.disabled = true;
-      button.textContent = 'Sending…';
-      message.textContent = '';
-      try {
-        const response = await fetch('/api/public/leads', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify(payload)
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.message || 'We could not send your enquiry. Please try again.');
-        form.reset();
-        message.textContent = `Thank you. Your enquiry reference is ${result.enquiryId || 'received'}.`;
-      } catch (error) {
-        message.textContent = error.message || 'Something went wrong. Please email us instead.';
-      } finally {
-        button.disabled = false;
-        button.innerHTML = 'Send enquiry <span>→</span>';
-      }
-    });
-  }
+    submit.disabled=true;
+    status.textContent='Sending…';
+    try {
+      const response=await fetch('/api/public/leads',{method:'POST',redirect:'error',credentials:'omit',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,projectType:'Corporate enquiry'}),
+        signal:AbortSignal.timeout(15000)});
+      const result=await response.json();
+      if(response.status!==201||!result.enquiryId) throw Error();
+      form.reset();
+      form.elements.requirements.value='';
+      status.textContent='Enquiry received. Your reference is '+result.enquiryId+'.';
+    } catch {
+      status.classList.add('error');
+      status.textContent='We couldn’t confirm your enquiry. Your message is still here. Please try again later.';
+    } finally {submit.disabled=false;}
+  });
 })();

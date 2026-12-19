@@ -115,16 +115,11 @@ function install({app,config,cookie,enabled,secure,route,directory}) {
   page('/dashboard',async(req,res)=>res.sendFile(path.join(directory,'workspace.html')),'session UI');
   page('/sitemap.xml',async(req,res)=>{
     const {site}=await repo.current();
-    const urls=pathsFor(site).filter(p=>p!=='/search').map(p=>'<url><loc>'+canonical+p+'</loc></url>');
+    const urls=[...pathsFor(site),'/services','/portfolio','/ecosystem','/faq'].filter(p=>p!=='/search').map(p=>'<url><loc>'+canonical+p+'</loc></url>');
     res.type('xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.join('')+'</urlset>');
   });
-  // Serve only the working, installed Resume Studio files. CMS data cannot add scripts.
-  app.use('/tools/resume',(req,res,next)=>{
-    if (!/^\/(?:index\.html|templates\.html|styles\.css|templates\.css|app\.js|templates(?:-page)?\.js|assets\/creatarsh-logo\.png)?$/.test(req.path))
-      return res.sendStatus(404);
-    next();
-  },express.static(path.join(directory,'tools','resume')));
-  const aliases={'/services':'/products','/service':'/products','/packages':'/pricing','/buy':'/pricing',
+  require('../corporate/resume')(app,directory);
+  const aliases={'/packages':'/pricing','/buy':'/pricing',
     '/support':'/contact','/grievance':'/contact','/start-project':'/contact','/about':'/pages/about','/catalogue':'/products'};
   for (const [from,to] of Object.entries(aliases)) app.get(from,(req,res)=>res.redirect(308,to));
   page(['/',...listings.map(k=>'/'+k),'/contact','/search',...Object.values(prefixes).map(k=>'/'+k+'/:slug')],async(req,res)=>{

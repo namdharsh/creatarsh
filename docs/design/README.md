@@ -1,3 +1,15 @@
+# Public website
+
+These viewport captures show the [default corporate pages](../PUBLIC_WEBSITE.md) with local content at 1440 × 960 and 390 × 844. Run `npm run test:public:browser` to refresh them. The earlier phase references below show previous designs or other feature configurations.
+
+| Page | Desktop | Mobile |
+|---|---|---|
+| Home | [Desktop](public/desktop-home.jpg) | [Mobile](public/mobile-home.jpg) |
+| Services | [Desktop](public/desktop-services.jpg) | [Mobile](public/mobile-services.jpg) |
+| Products | [Desktop](public/desktop-products.jpg) | [Mobile](public/mobile-products.jpg) |
+| About | [Desktop](public/desktop-about.jpg) | [Mobile](public/mobile-about.jpg) |
+| Contact | [Desktop](public/desktop-contact.jpg) | [Mobile](public/mobile-contact.jpg) |
+
 # Phase 2 design references
 
 Chromium full-page screenshots of synthetic local sessions. Viewport sizes are 1440 × 960 and 390 × 844. Regenerate them with the [storefront browser suite](../PHASE_2_OPERATIONS.md). The mobile admin shows version 3 after the desktop test restored the original release.

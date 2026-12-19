@@ -1,6 +1,6 @@
 # Client API compatibility
 
-170 caller/method/path rows, 77 unmatched rows, 52 distinct unmatched method/path pairs.
+169 caller/method/path rows, 77 unmatched rows, 52 distinct unmatched method/path pairs.
 
 Browser calls were reviewed manually, expanding modes and CMS keys. Dart request literals come from the service files plus the admin screen. Query strings are omitted, placeholders are normalized and repeated calls in a file are collapsed. Includes dormant clients and the opt-in preview. corporate.js is the current public client. Refresh the reviewed list in scripts/inventory.js when the UI changes. MATCH describes registration only. MISSING falls through to JSON 404.
 
@@ -210,7 +210,6 @@ Browser calls were reviewed manually, expanding modes and CMS keys. Dart request
 | `apps/customer_flutter/lib/services/api_client.dart` | GET | `/api/public/business-categories` | **MISSING** |
 | `apps/customer_flutter/lib/services/api_client.dart` | GET | `/api/public/businesses` | **MISSING** |
 | `apps/customer_flutter/lib/services/api_client.dart` | GET | `/api/public/businesses/:slug` | **MISSING** |
-| `customer/js/corporate.js` | GET | `/api/public/content` | MATCH · public |
 | `customer/js/corporate.js` | POST | `/api/public/leads` | MATCH · public |
 | `customer/js/site.js` | GET | `/api/public/content` | MATCH · public |
 | `customer/js/site.js` | GET | `/api/public/pricing` | MATCH · public |

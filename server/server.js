@@ -36,10 +36,6 @@ let identityReady = () => true;
 const legacyIdentity = config.identityEnabled ? require('./identity/legacy') : null;
 if (config.identityEnabled) {
   identityReady = require('./identity/routes').install(app,config,mongoose.connection,CUSTOMER_DIR);
-  // Preserve existing navigation and add an account link only during rollout.
-  const home = require('node:fs').readFileSync(path.join(CUSTOMER_DIR,'index.html'),'utf8')
-    .replace('<button class="menu-toggle"', '<a class="nav-contact" href="/workspace">Workspace</a><button class="menu-toggle"');
-  if (!config.storefrontEnabled) app.get('/',(req,res)=>res.type('html').send(home));
   app.post('/api/customer/register', (req,res)=>res.status(410).json({message:'Register through /workspace.'}));
 }
 app.use(express.json({limit:'192kb',inflate:false}));
@@ -57,6 +53,7 @@ app.use('/api',(req,res,next)=>{
 
 // The uploaded storefront can only be previewed locally, by explicit opt-in.
 if (config.legacyPreview) {
+  app.get(['/customer','/customer/index','/customer/index.html'],(_,res)=>res.redirect('/'));
   app.use('/customer', express.static(CUSTOMER_DIR, { extensions: ['html'] }));
   app.get('/manifest.webmanifest', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'manifest.webmanifest')));
   app.get('/sw.js', (req, res) => { res.set('Content-Type','application/javascript'); res.sendFile(path.join(CUSTOMER_DIR, 'sw.js')); });
@@ -98,21 +95,11 @@ app.use('/assets', express.static(path.join(CUSTOMER_DIR, 'assets')));
 app.use('/css', express.static(path.join(CUSTOMER_DIR, 'css')));
 app.use('/js', express.static(path.join(CUSTOMER_DIR, 'js')));
 app.get('/robots.txt', (req, res) => res.sendFile(path.join(ROOT, 'robots.txt')));
-app.get('/sitemap.xml', (req, res) => res.sendFile(path.join(ROOT, 'sitemap.xml')));
-app.get('/', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'index.html')));
-
-// The public site is currently a corporate overview only. Legacy customer
-// storefront/account/service URLs return visitors to the current homepage.
-// Existing API endpoints and the private Manager remain available for future phases.
-app.get([
-  '/customer', '/login', '/register', '/account', '/services', '/service',
-  '/service/:slug', '/services/:slug', '/tools', '/tools/:slug',
-  '/work', '/portfolio', '/portfolio/:slug', '/about', '/contact',
-  '/support', '/grievance', '/faq', '/buy', '/packages', '/packages/:code',
-  '/start-project', '/legal/terms', '/legal/privacy', '/legal/refunds',
-  '/legal/cookies', '/legal/ai', '/legal/service-agreement',
-  '/legal/ip', '/legal/acceptable-use'
-], (req, res) => res.redirect(302, '/#' + (req.path === '/contact' ? 'contact' : 'ecosystem')));
+// Keep unavailable account pages and unpublished legacy policies out of the menu.
+app.get(['/customer','/login','/register','/account','/legal/terms','/legal/privacy',
+  '/legal/refunds','/legal/cookies','/legal/ai','/legal/service-agreement','/legal/ip','/legal/acceptable-use'],
+  (_,res)=>res.redirect(302,'/'));
+if(!config.storefrontEnabled&&!config.legacyPreview) require('./corporate/resume')(app,CUSTOMER_DIR);
 
 app.use('/manager', express.static(MANAGER_DIR, { extensions: ['html'] }));
 
@@ -165,6 +152,7 @@ const Site = mongoose.model('Site', siteSchema); const ServicePackage = mongoose
 const Counter = mongoose.model('Counter', counterSchema); const Lead = mongoose.model('Lead', leadSchema); const ContractTemplate = mongoose.model('ContractTemplate', contractTemplateSchema); const Contract = mongoose.model('Contract', contractSchema); const Project = mongoose.model('Project', projectSchema); const Quote = mongoose.model('Quote', quoteSchema); const Invoice = mongoose.model('Invoice', invoiceSchema); const Payment = mongoose.model('Payment', paymentSchema); const Notification = mongoose.model('Notification', notificationSchema); const Ticket = mongoose.model('Ticket', ticketSchema); const Consent = mongoose.model('Consent', consentSchema); const PrivacyRequest = mongoose.model('PrivacyRequest', privacyRequestSchema); const Order = mongoose.model('Order', orderSchema); const Approval = mongoose.model('Approval', approvalSchema); const Document = mongoose.model('Document', documentSchema);
 
 let dbReady = false;
+require('./corporate/routes').install(app,config,{Site,Service,FAQ,Portfolio},()=>dbReady);
 mongoose.connection.on('connected', () => { dbReady=true; logger.info('database_connected'); });
 mongoose.connection.on('disconnected', () => { dbReady=false; app.locals.monitor.alert('database_disconnected',{area:'health'}); });
 mongoose.connection.on('error',()=>app.locals.monitor.alert('database_error',{area:'health'}));
@@ -291,7 +279,7 @@ async function seed() {
     const existing = await Manager.findOne({ username });
     if (!existing) await Manager.create({ username, passwordHash: await bcrypt.hash(process.env.MANAGER_INITIAL_PASSWORD, 12), role: 'manager' });
   }
-  if (!await Site.findOne({ key: 'main' })) await Site.create({ key: 'main', heroTitle: 'One vision.\nMany possibilities.', heroText: 'Creatarsh is building a connected ecosystem of digital tools, platforms, business software, AI products, commerce experiences and creative technology.', heroEyebrow: 'INDEPENDENT TECHNOLOGY COMPANY', aboutText: 'Creatarsh is a parent technology brand bringing focused digital products and experiences under one roof.', footerText: 'BUILD. DESIGN. LAUNCH.', logoUrl: '/assets/creatarsh-logo.png', divisions: [{name:'Tools',slug:'tools',url:'/#contact',icon:'✳',description:'Focused online utilities that help people create, convert and get everyday work done.'},{name:'Platforms',slug:'platforms',url:'/#contact',icon:'⌘',description:'Digital destinations that connect people, businesses, creators and services.'},{name:'Softwares',slug:'softwares',url:'/#contact',icon:'▦',description:'Practical business systems that bring operations, information and teams together.'},{name:'AI',slug:'ai',url:'/#contact',icon:'◈',description:'Intelligent products and workflows exploring useful applications of artificial intelligence.'},{name:'Commerce',slug:'commerce',url:'/#contact',icon:'↗',description:'Online commerce experiences, digital stores and tools for modern businesses.'},{name:'Studio',slug:'studio',url:'/#contact',icon:'✺',description:'Creative technology, design experiences and digital media capabilities.'}], products:[{name:'RHN Tools',category:'COMMERCE',description:'An online commerce experience for hardware tools and sewing machine parts.',status:'Existing product',url:'/#products'},{name:'SHOMIC',category:'AI / CREATIVE',description:'A music creation platform exploring tools for making, shaping and sharing music.',status:'In development',url:'/#products'},{name:'Business Systems',category:'SOFTWARES',description:'A product family for inventory, customer relationships and business operations.',status:'Planned',url:''},{name:'Everyday Digital Tools',category:'TOOLS',description:'Useful browser-based utilities for documents, creators and productivity.',status:'Planned',url:''}], capabilities:[{title:'Tools that make work lighter.',tag:'MAKE',description:'Small, focused utilities for everyday tasks, creators and curious minds.',icon:'✳',tone:'violet'},{title:'Platforms that bring people together.',tag:'CONNECT',description:'Digital spaces designed around discovery, access and useful connections.',icon:'◎',tone:'orange'},{title:'Systems that help businesses move.',tag:'OPERATE',description:'Clearer workflows, connected information and practical business software.',icon:'▦',tone:'blue'},{title:'Creative technology with a pulse.',tag:'IMAGINE',description:'New ways to create, shape and experience digital media and music.',icon:'✺',tone:'pink'}], principles:[{title:'Useful first',description:'Start with real needs and make technology easier to use.'},{title:'Connected at the core',description:'Build shared foundations that help products work better together.'},{title:'Independent by design',description:'Give every product room to develop its own identity and experience.'},{title:'Always evolving',description:'Learn, improve and expand one meaningful product at a time.'}], theme:{accent:'#a7e66b',secondary:'#8b75ee',surface:'#ffffffb8',background:'#f5f7f3',text:'#17251d',glassBlur:18}, sectionVisibility:{intro:true,ecosystem:true,capabilities:true,roadmap:true,products:true,principles:true,contact:true}, seo:{title:'Creatarsh — Build. Design. Launch.',description:'A connected technology ecosystem across digital tools, platforms, business software, AI, commerce and creative technology.'}, navigation:[{label:'Ecosystem',url:'#ecosystem'},{label:'Explore',url:'#capabilities'},{label:'Products',url:'#products'},{label:'About',url:'#about'},{label:'Get in touch',url:'#contact'}] });
+  if (!await Site.findOne({ key: 'main' })) await Site.create({ key: 'main', ...require('./corporate/catalogue').defaults, logoUrl: '/assets/creatarsh-logo.png', capabilities:[{title:'Tools that make work lighter.',tag:'MAKE',description:'Small, focused utilities for everyday tasks, creators and curious minds.',icon:'✳',tone:'violet'},{title:'Platforms that bring people together.',tag:'CONNECT',description:'Digital spaces designed around discovery, access and useful connections.',icon:'◎',tone:'orange'},{title:'Systems that help businesses move.',tag:'OPERATE',description:'Clearer workflows, connected information and practical business software.',icon:'▦',tone:'blue'},{title:'Creative technology with a pulse.',tag:'IMAGINE',description:'New ways to create, shape and experience digital media and music.',icon:'✺',tone:'pink'}], principles:[{title:'Useful first',description:'Start with real needs and make technology easier to use.'},{title:'Connected at the core',description:'Build shared foundations that help products work better together.'},{title:'Independent by design',description:'Give every product room to develop its own identity and experience.'},{title:'Always evolving',description:'Learn, improve and expand one meaningful product at a time.'}], theme:{accent:'#a7e66b',secondary:'#8b75ee',surface:'#ffffffb8',background:'#f5f7f3',text:'#17251d',glassBlur:18}, sectionVisibility:{intro:true,ecosystem:true,capabilities:true,roadmap:true,products:true,principles:true,contact:true}, navigation:require('./corporate/catalogue').nav.map(([label,url])=>({label,url})) });
   if (!await Service.countDocuments()) await Service.insertMany([
     { title: 'Web Development', description: 'Fast, scalable websites and web applications.', icon: '</>', features: ['Responsive UI', 'Modern architecture', 'Deployment'], startingPrice: 15000, timeline: '1–4 weeks', order: 1 },
     { title: 'App Development', description: 'Cross-platform mobile apps built around your workflow.', icon: '▣', features: ['Android & iOS', 'API integration', 'App launch'], startingPrice: 25000, timeline: '3–8 weeks', order: 2 },

@@ -3,157 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8faf6">
-  <meta name="description" content="Creatarsh is a technology company building a connected ecosystem across tools, platforms, software, AI, commerce and creative technology.">
-  <meta property="og:title" content="Creatarsh — A Connected Technology Ecosystem">
-  <meta property="og:description" content="Explore business software, personal tools and creative technology.">
+  <meta name="theme-color" content="#f3fcf7">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
   <meta property="og:type" content="website">
-  <title>Creatarsh — A Connected Technology Ecosystem</title>
+  {{canonical}}
   <link rel="icon" href="/assets/creatarsh-logo.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="preload" href="/assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/instrument-italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/foundation.css">
+  <link rel="stylesheet" href="/css/glass.css">
   <link rel="stylesheet" href="/css/corporate.css">
-</head>
-<body>
-  <a class="skip" href="#home">Skip to content</a>
-  <header class="site-header">
-    <a class="brand" href="#home" aria-label="Creatarsh home">
-      <img class="brand-logo" src="/assets/creatarsh-logo.png" alt="Creatarsh logo">
-      <span class="brand-word">CREATARSH<span class="brand-tag">BUILD. DESIGN. LAUNCH.</span></span>
-    </a>
-    <button class="menu-toggle" aria-controls="main-nav" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>
-    <nav class="nav" id="main-nav" aria-label="Main navigation">
-      <a href="#ecosystem">Ecosystem</a>
-      <a href="#capabilities">Explore</a>
-      <a href="#products">Products</a>
-      <a href="#about">About</a>
-      <a class="nav-contact" href="#contact">Get in touch <span>→</span></a>
-    </nav>
-  </header>
-
-  <main id="home">
-    <section class="hero section-shell" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow">CREATARSH FOR BUSINESS</p>
-        <h1 id="hero-title">One place for<br><em>daily business.</em></h1>
-        <p class="hero-description">Keep customer details, sales, inventory and expenses together. See what’s been paid and what’s still due.</p>
-        <div class="cluster">
-          <a class="button demo-cta" href="#contact">Request a demo <span aria-hidden="true">→</span></a>
-          <a class="button light" href="#ecosystem">Explore products ↓</a>
-        </div>
-      </div>
-      <div class="pilot-art" aria-label="Business workspace preview">
-        <div class="sample">
-          <div class="flex sample-head">
-            <span class="brand"><img src="/assets/creatarsh-logo.png" alt="" width="28" height="28">Willow Studio</span>
-            <span class="sample-label">Sample data</span>
-          </div>
-          <div class="sample-tabs" role="group" aria-label="Preview a module">
-            <button type="button" aria-pressed="true" aria-controls="demo-sales">Sales</button>
-            <button type="button" aria-pressed="false" aria-controls="demo-stock">Stock</button>
-            <button type="button" aria-pressed="false" aria-controls="demo-contacts">Customers</button>
-          </div>
-          <div class="sample-panel" id="demo-sales">
-            <div class="flex"><div><span>Invoiced this week</span><strong>₹48,500</strong></div>
-            <div><span>Outstanding</span><strong>₹6,200</strong></div></div>
-            <svg viewBox="0 0 430 135" role="img" aria-label="Illustrative cumulative weekly sales" width="430" height="135">
-              <defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#8ed685"/><stop offset="1" stop-color="#eafaeb" stop-opacity=".15"/></linearGradient></defs>
-              <path d="M0 25H430M0 68H430M0 110H430" stroke="#dbe9e0" stroke-dasharray="4 5"/>
-              <path d="M3 121C47 121 46 92 84 92S132 78 153 77S190 50 220 50S262 49 285 40S325 26 350 26S389 12 423 12V135H3Z" fill="url(#fill)"/>
-              <path d="M3 121C47 121 46 92 84 92S132 78 153 77S190 50 220 50S262 49 285 40S325 26 350 26S389 12 423 12" stroke="#197149" stroke-width="4" stroke-linecap="round" fill="none"/>
-              <circle cx="423" cy="12" r="6" fill="#104932" stroke="#bce987" stroke-width="3"/>
-            </svg>
-            <div class="flex weekdays"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
-          </div>
-          <div class="sample-panel" id="demo-stock" hidden>
-            <span>Available stock</span><strong>42 units</strong>
-            <div class="sample-line">Linen journals <b>24 units</b></div>
-            <div class="sample-line">Hardcover notebooks <b>12 units</b></div>
-            <div class="sample-line">Sketch pads <b>6 units</b></div>
-          </div>
-          <div class="sample-panel" id="demo-contacts" hidden>
-            <span>Customer balances</span><strong>₹6,200 due</strong>
-            <div class="sample-line">Asha Patel <b>₹4,200</b></div>
-            <div class="sample-line">Olive Press <b>₹2,000</b></div>
-            <div class="sample-line">Maple Studio <b>Paid</b></div>
-          </div>
-          <div class="sample-foot"><span>Business workspace</span><b> Pilot preview</b></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="ecosystem section-shell" id="ecosystem">
-      <div class="section-heading">
-        <div><p class="eyebrow green">THE ECOSYSTEM</p><h2>Six divisions.<br><em>One direction.</em></h2></div>
-        <p class="section-note">A focused set of technology divisions, each with its own purpose and room to grow.</p>
-      </div>
-      <div class="division-grid">
-        <a class="division-card" id="division-tools" href="/#contact"><span class="division-no">01</span><span class="division-icon">✳</span><h3>Tools</h3><p>Focused online utilities that help people create, convert and get everyday work done.</p><span class="division-foot">TOOLS <b>→</b></span></a>
-        <a class="division-card" id="division-platforms" href="/#contact"><span class="division-no">02</span><span class="division-icon">⌘</span><h3>Platforms</h3><p>Digital destinations that connect people, businesses, creators and services.</p><span class="division-foot">PLATFORMS <b>→</b></span></a>
-        <a class="division-card" id="division-softwares" href="/#contact"><span class="division-no">03</span><span class="division-icon">▦</span><h3>Softwares</h3><p>Practical business systems that bring operations, information and teams together.</p><span class="division-foot">SOFTWARES <b>→</b></span></a>
-        <a class="division-card" id="division-ai" href="/#contact"><span class="division-no">04</span><span class="division-icon">◈</span><h3>AI</h3><p>Intelligent products and workflows exploring useful applications of artificial intelligence.</p><span class="division-foot">AI <b>→</b></span></a>
-        <a class="division-card" id="division-commerce" href="/#contact"><span class="division-no">05</span><span class="division-icon">→</span><h3>Commerce</h3><p>Online commerce experiences, digital stores and tools for modern businesses.</p><span class="division-foot">COMMERCE <b>→</b></span></a>
-        <a class="division-card" id="division-studio" href="/#contact"><span class="division-no">06</span><span class="division-icon">✺</span><h3>Studio</h3><p>Creative technology, design experiences and digital media capabilities.</p><span class="division-foot">STUDIO <b>→</b></span></a>
-      </div>
-    </section>
-
-    <section class="capabilities section-shell" id="capabilities">
-      <div class="section-heading">
-        <div><p class="eyebrow">BUSINESS WORKSPACE</p><h2>From sale to <em>settlement.</em></h2></div>
-        <p class="section-note">In the pilot, posting an invoice updates stock. Record payments and expenses to see what’s outstanding and how much cash remains.</p>
-      </div>
-      <div class="capability-grid">
-        <article><span class="kicker">01 / Contacts</span><h3>Know your customers</h3><p>Keep contact details and customer notes with your business records.</p></article>
-        <article><span class="kicker">02 / Sales</span><h3>Invoice products and services</h3><p>Use catalogue prices and track available units as you sell.</p></article>
-        <article><span class="kicker">03 / Reports</span><h3>Follow the money</h3><p>Compare receipts with expenses and check open balances.</p></article>
-      </div>
-    </section>
-
-    <section class="products section-shell" id="products">
-      <div class="section-heading">
-        <div><p class="eyebrow green">SELECTED PRODUCTS</p><h2>Explore our <em>products.</em></h2></div>
-        <p class="section-note">A small selection of products across the Creatarsh ecosystem. Availability is shown clearly.</p>
-      </div>
-      <div class="product-list">
-        <article class="product-row"><div class="product-number">01</div><div class="product-main"><span class="product-category">COMMERCE</span><h3>RHN Tools</h3><p>An online commerce experience for hardware tools and sewing machine parts.</p></div><span class="status status-progress">Existing product</span></article>
-        <article class="product-row"><div class="product-number">02</div><div class="product-main"><span class="product-category">AI / CREATIVE</span><h3>SHOMIC</h3><p>A music creation platform exploring tools for making, shaping and sharing music.</p></div><span class="status status-progress">In development</span></article>
-        <article class="product-row"><div class="product-number">03</div><div class="product-main"><span class="product-category">SOFTWARES</span><h3>Business Systems</h3><p>A product family for inventory, customer relationships and business operations.</p></div><span class="status status-planned">Pilot preview</span></article>
-      </div>
-    </section>
-
-    <section class="about-strip" id="about">
-      <div class="section-shell about-inner">
-        <p class="eyebrow">THE CREATARSH IDEA</p>
-        <h2>Useful technology.<br><em>Connected by design.</em></h2>
-        <p>Creatarsh brings focused digital products and experiences under one technology brand. Every product has its own purpose, while shared foundations help the ecosystem grow together.</p>
-      </div>
-    </section>
-
-    <section class="contact section-shell" id="contact">
-      <div class="contact-panel">
-        <div><p class="eyebrow green">START A CONVERSATION</p><h2>Have an idea?<br><em>Let's connect.</em></h2><p class="contact-copy">For partnerships, collaborations and general enquiries, send a note to the Creatarsh team.</p></div>
-        <form class="contact-form" id="contactForm">
-          <label>Your name<input name="name" autocomplete="name" required maxlength="100" placeholder="Name"></label>
-          <label>Email address<input name="email" type="email" autocomplete="email" required maxlength="160" placeholder="you@example.com"></label>
-          <label>Company <span class="optional">(optional)</span><input name="company" maxlength="120" placeholder="Company name"></label>
-          <label>Your message<textarea name="requirements" rows="3" required maxlength="3000" placeholder="Tell us about your enquiry"></textarea></label>
-          <button class="button button-dark" type="submit">Send enquiry <span>→</span></button>
-          <p class="form-message" id="formMessage" role="status" aria-live="polite"></p>
-        </form>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="footer-main section-shell">
-      <div><a class="brand footer-brand" href="#home"><img class="brand-logo" src="/assets/creatarsh-logo.png" alt="Creatarsh logo"><span class="brand-word">CREATARSH<span class="brand-tag">BUILD. DESIGN. LAUNCH.</span></span></a><p class="footer-description">A technology company building a connected ecosystem.</p></div>
-      <div class="footer-links"><span>EXPLORE</span><a href="#ecosystem">Ecosystem</a><a href="#products">Products</a><a href="#about">About</a><a href="#contact">Contact</a></div>
-      <div class="footer-links"><span>DIVISIONS</span><a href="/#division-tools">Tools</a><a href="/#division-platforms">Platforms</a><a href="/#division-softwares">Softwares</a><a href="/#division-ai">AI</a><a href="/#division-commerce">Commerce</a><a href="/#division-studio">Studio</a></div>
-    </div>
-    <div class="footer-bottom section-shell"><span>© <span id="year"></span> CREATARSH. ALL RIGHTS RESERVED.</span><span>BUILD. DESIGN. LAUNCH.</span></div>
-  </footer>
+  <script src="/js/glass.js" defer></script>
   <script src="/js/corporate.js" defer></script>
+</head>
+<body class="public-site {{page}}" {{theme}}>
+  <a class="skip" href="#main">Skip to content</a>
+  {{announcement}}
+  <header class="site-header">
+    {{brand}}
+    <button class="menu-toggle" aria-controls="main-nav" type="button" aria-label="Open navigation" aria-expanded="false"><span></span><span></span></button>
+    <nav class="nav" id="main-nav" aria-label="Main navigation">{{navigation}}</nav>
+    <div class="header-actions">{{account}}<a class="button nav-contact" href="/contact">{{contactLabel}} {{open}}</a></div>
+  </header>
+  <main id="main" tabindex="-1">{{content}}</main>
+  <footer class="site-footer">
+    <div class="wrap footer-main">
+      <div>{{brand}}<p>{{footer}}</p></div>
+      {{links}}
+    </div>
+    <div class="wrap copyright"><span>© {{year}} Creatarsh</span><a href="#main">Back to top ↑</a></div>
+  </footer>
 </body>
 </html>

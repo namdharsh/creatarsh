@@ -54,11 +54,12 @@ const out = ['# Express routes and MongoDB models', '', summary, '',
 '## Explicit routes in registration order', '', '| Method | Path | Entry check |','|---|---|---|',
 ...routes.map(r=>'| '+r.method+' | '+code(r.path)+' | '+r.gate+' |'), '',
 '## Static and fallback behavior', '',
-'The following mounts come from the static registrations in server/server.js. Directory indexes and redirects may take precedence over explicit routes, notably /manager. Static HTML is public even where the page later asks for a login.', '',
+'The following mounts come from server/server.js and the shared allowlist in server/corporate/resume.js. Directory indexes and redirects may take precedence over explicit routes, notably /manager. Static HTML is public even where the page later asks for a login.', '',
 '| Mount | Directory | Extension fallback |','|---|---|---|',
+'| /tools/resume | customer/tools/resume | allowlisted runtime files only |',
 ...Array.from(fs.readFileSync('server/server.js','utf8').split('// Serve the current corporate website')[1].matchAll(/app\.use\('([^']+)', express\.static\((.+)\)\);/g),
 ([,mount,args])=>'| '+code(mount)+' | '+code(args.startsWith('MANAGER_DIR')?'manager':args.includes('path.join')?'customer'+mount:'customer')+' | '+(args.includes('extensions')?'html':'none')+' |'), '',
-'All /api requests receive no-store. The terminal /api middleware returns JSON 404, including unmatched versioned requests. Other misses use Express 404. Health aliases were added in Phase 0. The registry shown uses normal corporate mode. Optional local legacy preview adds the customer static tree, resume assets, tools, manifest and customer page handlers before corporate redirects. Existing GET /api/health still reports database state without changing HTTP status.', '',
+'All /api requests receive no-store. The terminal /api middleware returns JSON 404, including unmatched versioned requests. Other misses use Express 404. Health aliases were added in Phase 0. The registry shown uses normal corporate mode. Optional local legacy preview adds the customer static tree, resume assets, tools, manifest and customer page handlers before corporate pages. Existing GET /api/health still reports database state without changing HTTP status.', '',
 '## Registered models', '',
 'Top-level schema paths include automatic timestamps, identifiers and version keys where present. Declared secondary indexes are not proof of indexes built on a server. MongoDB also indexes _id. No tenant key is added in Phase 0.', ''];
 for (const name of [...models,...identityModels,...siteModels,...annualModels,...opsModels,...portalModels]) {
@@ -83,7 +84,7 @@ for (const name of [...models,...identityModels,...siteModels,...annualModels,..
     ...siteRoutes.map(r=>'| '+r.method+' | '+code(r.path)+' | '+r.gate+' |'),'',
     '### Storefront models','');
   if (name===identityModels[0]) out.push('## Phase 1 workspace','',
-    'The opt-in installer registers these routes ahead of corporate redirects. The enabled homepage links to /workspace. POST /api/customer/register returns 410 and verified mappings change the legacy customer guard. The local preview is disabled.', '',
+    'The opt-in installer registers these routes ahead of corporate pages. The enabled homepage links to /workspace. POST /api/customer/register returns 410 and verified mappings change the legacy customer guard. The local preview is disabled.', '',
     '| Method | Path | Entry check |','|---|---|---|',
     ...identity.map(r=>'| '+r.method+' | '+code(r.path)+' | '+r.gate+' |'),'',
     '### Additional models','');
@@ -102,7 +103,7 @@ function add(source, prefix, specs) {
     calls.push({source,method,path:'/api/'+prefix+suffix});
   }
 }
-add('customer/js/corporate.js','public/','GET=content POST=leads');
+add('customer/js/corporate.js','public/','POST=leads');
 add('customer/js/site.js','public/','GET=content GET=pricing GET=payment-config POST=leads');
 add('customer/js/site.js','customer/',`
   POST=register POST=login GET=me PUT=me GET=projects GET=quotes GET=invoices GET=orders GET=tickets

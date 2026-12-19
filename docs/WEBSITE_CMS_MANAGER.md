@@ -7,12 +7,16 @@
 - Navigate to Website → Website Control Centre.
 - Edit Brand & copy, Website collections, Visual identity, and SEO & visibility.
 - Division, product, capability, principle and navigation collections are JSON arrays. Preserve valid JSON syntax.
-- Publish website changes. The public page fetches the latest CMS configuration from `/api/public/content`.
+- Publish website changes. The server renders the [public pages](PUBLIC_WEBSITE.md) from the same corporate records. Successful Manager updates invalidate the local cache.
 
 ## API
 - `GET /api/manager/site` — authenticated CMS document.
 - `PUT /api/manager/site` — authenticated update; only allow-listed CMS fields are persisted.
-- `GET /api/public/content` — public read endpoint consumed by the homepage.
+- `GET /api/public/content` — compatibility endpoint for corporate content.
+
+## Editing the new pages
+
+Use separate lines in the hero headline to put the final line in italic. Prefer direct page URLs in Navigation. The old default set of five fragment links is recognized and replaced on display. To keep product URLs stable, supply a unique slug containing lowercase letters, digits and hyphens when editing a product. The hero artwork uses the original Creatarsh logo. The logo URL controls the header and footer.
 
 ## Content fields
 - Brand: heroTitle, heroText, heroEyebrow, hero CTA, aboutText, logoUrl.

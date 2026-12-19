@@ -37,7 +37,8 @@
     "test:care": "node tests/local-mongo.js --phase6",
     "test:care:browser": "node tests/local-mongo.js --phase6 --browser",
     "test:reliability": "node --test tests/reliability.test.js",
-    "test:stage": "node tests/local-mongo.js --phase1 --stage"
+    "test:stage": "node tests/local-mongo.js --phase1 --stage",
+    "test:public:browser": "node tests/local-mongo.js --public"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

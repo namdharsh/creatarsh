@@ -1,6 +1,6 @@
-# CREATARSH · Phase 6
+# CREATARSH
 
-The current website serves the corporate overview at / and the [Website Control Centre](docs/WEBSITE_CMS_MANAGER.md) at /manager/. Production release is blocked. Start with [implementation status](docs/IMPLEMENTATION_STATUS.md). Older phase reports, deployment notes and Flutter READMEs reflect other revisions and are historical references.
+The [public site](docs/PUBLIC_WEBSITE.md) includes dedicated Services, Products, Tools, About and Contact pages. View the [desktop and mobile screenshots](docs/design/README.md) or edit corporate content through the [Website Control Centre](docs/WEBSITE_CMS_MANAGER.md) at /manager/. The Phase 6 production gate remains blocked. Start with [implementation status](docs/IMPLEMENTATION_STATUS.md). Older phase reports, deployment notes and Flutter READMEs reflect other revisions and are historical references.
 
 ## Operational readiness
 
@@ -57,6 +57,7 @@ npm run check:syntax
 npm run test:tools
 npm run test:resume
 npm run test:phase0
+npm run test:public:browser  # local mongod, Playwright and Chromium
 npm run test:mongo  # optional, needs mongod on PATH, uses its own temporary DB
 npm run test:identity:unit
 npm run test:identity  # mongod on PATH, disposable replica set, test mail
