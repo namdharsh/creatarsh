@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f3fcf7">
-  <title>{{title}}</title>
-  <meta name="description" content="{{description}}">
-  <meta property="og:title" content="{{title}}">
-  <meta property="og:description" content="{{description}}">
+  <title>Creatarsh — Design &amp; Development Studio</title>
+  <meta name="description" content="We design and develop websites, apps and custom software for businesses, alongside tools for everyday work.">
+  <meta property="og:title" content="Creatarsh — Design &amp; Development Studio">
+  <meta property="og:description" content="We design and develop websites, apps and custom software for businesses, alongside tools for everyday work.">
   <meta property="og:type" content="website">
-  {{canonical}}
+  <link rel="canonical" href="https://creatarsh.in/"><meta property="og:url" content="https://creatarsh.in/">
   <link rel="icon" href="/assets/creatarsh-logo.png">
   <link rel="preload" href="/assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/instrument-italic.woff2" as="font" type="font/woff2" crossorigin>
@@ -19,22 +19,105 @@
   <script src="/js/glass.js" defer></script>
   <script src="/js/corporate.js" defer></script>
 </head>
-<body class="public-site {{page}}" {{theme}}>
+<body class="public-site homepage" >
   <a class="skip" href="#main">Skip to content</a>
-  {{announcement}}
+
   <header class="site-header">
-    {{brand}}
+    <a class="brand" href="/" aria-label="Creatarsh home"><img class="brand-logo" alt="" width="40" height="40" src="/assets/creatarsh-logo.png">CREATARSH</a>
     <button class="menu-toggle" aria-controls="main-nav" type="button" aria-label="Open navigation" aria-expanded="false"><span></span><span></span></button>
-    <nav class="nav" id="main-nav" aria-label="Main navigation">{{navigation}}</nav>
-    <div class="header-actions">{{account}}<a class="button nav-contact" href="/contact">{{contactLabel}} {{open}}</a></div>
+    <nav class="nav" id="main-nav" aria-label="Main navigation"><a href="/" aria-current="page">Home</a><a href="/services" >Services</a><a href="/products" >Products</a><a href="/tools" >Tools</a><a href="/about" >About</a></nav>
+    <div class="header-actions"><a class="button nav-contact" href="/contact">Get in touch <svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div>
   </header>
-  <main id="main" tabindex="-1">{{content}}</main>
+  <main id="main" tabindex="-1"><section class="wrap main-hero">
+    <div class="hero-copy"><p class="studio-label"><i></i>Digital product studio</p>
+      <h1 class="">We build digital<em>experiences.</em></h1>
+      <p class="hero-description">We design and develop websites, apps and custom software for businesses, alongside tools for everyday work.</p>
+      <div class="actions"><a class="button " href="/services">Explore services<svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        <a class="button light" href="/products">View products<svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg></a></div>
+    </div><div class="glass-scene" aria-hidden="true">
+  <div class="halo"></div>
+  <div class="orbit track-a"><i></i><i></i></div>
+  <div class="orbit track-b"><i></i><i></i></div>
+  <div class="pedestal"></div>
+  <div class="float-stack"><img class="crystal" src="/assets/creatarsh-stack.webp" width="1200" height="1200" alt="" fetchpriority="high"></div>
+  <span class="satellite code"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg></span>
+  <span class="satellite pen"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="m4 4 5 15 7 1 4-4-1-7L4 4zm0 0 7 7m3 2a2 2 0 1 1-4 0 2 2 0 1 1 4 0m1 8 6-6"/></svg></span>
+  <span class="satellite stack"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="m2 7 10-5 10 5-10 5L2 7zm0 5 10 5 10-5M2 17l10 5 10-5"/></svg></span>
+  <span class="twinkle"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2C11 8 9 11 2 12c7 1 9 4 10 10 1-6 3-9 10-10-7-1-9-4-10-10Z"/></svg></span>
+  <span class="twinkle second"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2C11 8 9 11 2 12c7 1 9 4 10 10 1-6 3-9 10-10-7-1-9-4-10-10Z"/></svg></span>
+</div></section>
+    <section class="wrap home-section" id="services">
+      <div class="heading-row"><div><span class="section-tag">What we do</span><h2>Our services</h2></div><a class="see-all" href="/services">View all services<svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div>
+      <div class="service-grid"><a class="glass-card service-card reveal" href="/services/web-development">
+    <div class="card-top"><span class="glass-icon tone-green"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg></span><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M5 19 19 5M6 5h13v13"/></svg></div>
+    <h3>Web development</h3><p>Websites and web apps that feel fast on every screen.</p></a><a class="glass-card service-card reveal" href="/services/app-development">
+    <div class="card-top"><span class="glass-icon tone-purple"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2ZM11 18h2"/></svg></span><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M5 19 19 5M6 5h13v13"/></svg></div>
+    <h3>App development</h3><p>Mobile experiences for your customers and your team.</p></a><a class="glass-card service-card reveal" href="/services/ui-ux-design">
+    <div class="card-top"><span class="glass-icon tone-apricot"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="m4 4 5 15 7 1 4-4-1-7L4 4zm0 0 7 7m3 2a2 2 0 1 1-4 0 2 2 0 1 1 4 0m1 8 6-6"/></svg></span><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M5 19 19 5M6 5h13v13"/></svg></div>
+    <h3>UI/UX design</h3><p>Clear interfaces, from the first wireframe to a working prototype.</p></a><a class="glass-card service-card reveal" href="/services/custom-software">
+    <div class="card-top"><span class="glass-icon tone-blue"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 20V12L3 7m9 5 9-5m-4.5 2.5-9-5"/></svg></span><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M5 19 19 5M6 5h13v13"/></svg></div>
+    <h3>Custom software</h3><p>Business systems built around your day-to-day work.</p></a></div></section>
+    <section class="wrap home-section"><div class="heading-row"><div><span class="section-tag">What we build</span><h2>Our products</h2></div><a class="see-all" href="/products">View all products<svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div><div class="collection"><a class="glass-card product-card reveal" href="/products/business-systems">
+      <div class="graphic tone-green"><span class="glass-icon tone-inherit"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="m2 7 10-5 10 5-10 5L2 7zm0 5 10 5 10-5M2 17l10 5 10-5"/></svg></span></div>
+      <div class="card-text"><div class="card-top"><span class="section-tag">Business software</span><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M5 19 19 5M6 5h13v13"/></svg></div>
+      <h3>Business Systems</h3><p>Keep customer details, invoices, inventory and expenses together in one workspace.</p>
+      <span class="availability">Pilot preview</span></div></a><a class="glass-card product-card reveal" href="/products/rhn-tools">
+      <div class="graphic tone-blue"><span class="glass-icon tone-inherit"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M4 7h16l1 14H3L4 7zm4 3V6a4 4 0 1 1 8 0v4"/></svg></span></div>
+      <div class="card-text"><div class="card-top"><span class="section-tag">Commerce</span><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M5 19 19 5M6 5h13v13"/></svg></div>
+      <h3>RHN Tools</h3><p>An online catalogue for hardware tools and sewing machine parts.</p>
+      <span class="availability">Existing product</span></div></a><a class="glass-card product-card reveal" href="/products/shomic">
+      <div class="graphic tone-purple"><span class="glass-icon tone-inherit"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M9 18V5l12-2v13M9 18a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0m12-2a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0"/></svg></span></div>
+      <div class="card-text"><div class="card-top"><span class="section-tag">Creative technology</span><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M5 19 19 5M6 5h13v13"/></svg></div>
+      <h3>SHOMIC</h3><p>A music platform for creating, shaping and sharing music.</p>
+      <span class="availability">In development</span></div></a></div></section>
+    <section class="wrap showcase reveal" id="workspace-preview"><div><span class="section-tag">Interactive preview</span>
+    <h2>Inside the <em>workspace.</em></h2><p>Switch between sales, stock and customers to see how a small studio can keep track of a week’s work.</p>
+    <a class="button " href="/contact?topic=demo">Request a demo<svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div><div class="pilot-art" aria-label="Business workspace preview">
+        <div class="sample">
+          <div class="flex sample-head">
+            <span class="brand"><img src="/assets/creatarsh-logo.png" alt="" width="28" height="28">Willow Studio</span>
+            <span class="sample-label">Sample data</span>
+          </div>
+          <div class="sample-tabs" role="group" aria-label="Preview a module">
+            <button type="button" aria-pressed="true" aria-controls="demo-sales">Sales</button>
+            <button type="button" aria-pressed="false" aria-controls="demo-stock">Stock</button>
+            <button type="button" aria-pressed="false" aria-controls="demo-contacts">Customers</button>
+          </div>
+          <div class="sample-panel" id="demo-sales">
+            <div class="flex"><div><span>Invoiced this week</span><strong>₹48,500</strong></div>
+            <div><span>Outstanding</span><strong>₹6,200</strong></div></div>
+            <svg viewBox="0 0 430 135" role="img" aria-label="Illustrative cumulative weekly sales" width="430" height="135">
+              <defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#8ed685"/><stop offset="1" stop-color="#eafaeb" stop-opacity=".15"/></linearGradient></defs>
+              <path d="M0 25H430M0 68H430M0 110H430" stroke="#dbe9e0" stroke-dasharray="4 5"/>
+              <path d="M3 121C47 121 46 92 84 92S132 78 153 77S190 50 220 50S262 49 285 40S325 26 350 26S389 12 423 12V135H3Z" fill="url(#fill)"/>
+              <path d="M3 121C47 121 46 92 84 92S132 78 153 77S190 50 220 50S262 49 285 40S325 26 350 26S389 12 423 12" stroke="#197149" stroke-width="4" stroke-linecap="round" fill="none"/>
+              <circle cx="423" cy="12" r="6" fill="#104932" stroke="#bce987" stroke-width="3"/>
+            </svg>
+            <div class="flex weekdays"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+          </div>
+          <div class="sample-panel" id="demo-stock" hidden>
+            <span>Available stock</span><strong>42 units</strong>
+            <div class="sample-line">Linen journals <b>24 units</b></div>
+            <div class="sample-line">Hardcover notebooks <b>12 units</b></div>
+            <div class="sample-line">Sketch pads <b>6 units</b></div>
+          </div>
+          <div class="sample-panel" id="demo-contacts" hidden>
+            <span>Customer balances</span><strong>₹6,200 due</strong>
+            <div class="sample-line">Asha Patel <b>₹4,200</b></div>
+            <div class="sample-line">Olive Press <b>₹2,000</b></div>
+            <div class="sample-line">Maple Studio <b>Paid</b></div>
+          </div>
+          <div class="sample-foot"><span>Business workspace</span><b> Pilot preview</b></div>
+        </div>
+      </div>
+</section><section class="wrap end-panel reveal"><div><span class="section-tag">Get in touch</span>
+    <h2>Have a project in mind?</h2></div><a class="button " href="/contact">Let’s talk<svg class="symbol" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a></section></main>
   <footer class="site-footer">
     <div class="wrap footer-main">
-      <div>{{brand}}<p>{{footer}}</p></div>
-      {{links}}
+      <div><a class="brand" href="/" aria-label="Creatarsh home"><img class="brand-logo" alt="" width="40" height="40" src="/assets/creatarsh-logo.png">CREATARSH</a><p>Websites, apps, business software and personal tools.</p></div>
+      <div><h2>Explore</h2><a href="/services">Services</a><a href="/products">Products</a><a href="/tools">Tools</a><a href="/pricing">Pricing</a></div><div><h2>Company</h2><a href="/about">About</a><a href="/ecosystem">Ecosystem</a><a href="/portfolio">Portfolio</a><a href="/faq">FAQ</a><a href="/contact">Contact</a></div>
     </div>
-    <div class="wrap copyright"><span>© {{year}} Creatarsh</span><a href="#main">Back to top ↑</a></div>
+    <div class="wrap copyright"><span>© 2026 Creatarsh</span><a href="#main">Back to top ↑</a></div>
   </footer>
 </body>
 </html>

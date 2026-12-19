@@ -54,6 +54,9 @@ app.use('/api',(req,res,next)=>{
 // The uploaded storefront can only be previewed locally, by explicit opt-in.
 if (config.legacyPreview) {
   app.get(['/customer','/customer/index','/customer/index.html'],(_,res)=>res.redirect('/'));
+  const legacy=file=>(req,res)=>res.sendFile(path.join(__dirname,'legacy',file+'.html'));
+  for(const page of ['about','services','products','faq','contact']) app.get(['/customer/'+page,'/customer/'+page+'.html'],legacy(page));
+  app.get(['/customer/tools','/customer/tools/index.html'],legacy('tools'));
   app.use('/customer', express.static(CUSTOMER_DIR, { extensions: ['html'] }));
   app.get('/manifest.webmanifest', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'manifest.webmanifest')));
   app.get('/sw.js', (req, res) => { res.set('Content-Type','application/javascript'); res.sendFile(path.join(CUSTOMER_DIR, 'sw.js')); });
@@ -61,21 +64,21 @@ if (config.legacyPreview) {
   app.get('/login', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'login.html')));
   app.get('/register', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'register.html')));
   app.get('/account', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'account.html')));
-  app.get('/services', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'services.html')));
+  app.get('/services', legacy('services'));
   app.get('/service', (req, res) => res.redirect('/services'));
   app.get(['/service/:slug', '/services/:slug'], (req, res) => res.redirect('/services'));
   app.get('/tools/tools.css', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'tools/tools.css')));
   app.get('/tools/tools.js', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'tools/tools.js')));
-  app.get('/tools', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'tools', 'index.html')));
+  app.get('/tools', legacy('tools'));
   app.get('/tools/resume', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'tools', 'resume', 'index.html')));
   app.get('/work', (req, res) => res.redirect('/#why'));
   app.get('/portfolio', (req, res) => res.redirect('/services'));
   app.get('/portfolio/:slug', (req, res) => res.redirect('/services'));
-  app.get('/about', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'about.html')));
-  app.get('/contact', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'contact.html')));
+  app.get('/about', legacy('about'));
+  app.get('/contact', legacy('contact'));
   app.get('/support', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'support.html')));
   app.get('/grievance', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'grievance.html')));
-  app.get('/faq', (req, res) => res.sendFile(path.join(CUSTOMER_DIR, 'faq.html')));
+  app.get('/faq', legacy('faq'));
   app.get('/buy', (req,res)=>res.sendFile(path.join(CUSTOMER_DIR,'buy.html')));
   app.get('/packages', (req,res)=>res.redirect('/buy'));
   app.get('/packages/:code', (req,res)=>res.redirect('/buy?package='+encodeURIComponent(req.params.code)));

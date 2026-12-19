@@ -7,7 +7,8 @@ const read = p => fs.readFileSync(path.join(root, p), 'utf8');
 const server = read('server/server.js');
 const manager = read('manager/js/manager.js');
 const tools = read('customer/tools/tools.js');
-const page = read('customer/tools/index.html');
+const page = read('server/legacy/tools.html');
+assert.match(read('customer/tools/index.html'), /href="\/tools\/resume\/templates\.html"/);
 const resume = read('customer/tools/resume/index.html');
 
 for (const file of [

@@ -2,7 +2,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {icon,scene}=require('./art');
-const template=fs.readFileSync(path.join(__dirname,'../../customer/index.html'),'utf8');
+const template=fs.readFileSync(path.join(__dirname,'template.html'),'utf8');
 const demo=fs.readFileSync(path.join(__dirname,'demo.html'),'utf8');
 const origin='https://creatarsh.in';
 const text=v=>typeof v==='string'?v.trim():'';
@@ -97,7 +97,7 @@ function contact(site,topic) {
       <button class="button" type="submit">Send enquiry ${icon('arrow')}</button>
       <p id="formMessage" role="status"></p></form></section>`;
 }
-function inner(data,url,topic) {
+function inner(data,url,topic,config) {
   const {site,visible,services,products,projects,questions,areas,details}=data;
   const entry=details.get(url);
   if(entry){
@@ -119,7 +119,7 @@ function inner(data,url,topic) {
   if(url==='/services') return ['Services',heading('Our','services.','From the first wireframe to a live website, choose the help you need for your next project.','What we do')+
     `<div class="service-grid">${serviceCards(services)}</div>`];
   if(url==='/products') return ['Products',heading(site.productsTitle||'Our',site.productsTitle?'':'products.',site.productsText||'Explore the software and tools we’re building, and see what’s available today.','What we build')+panelList(products,'products')];
-  if(url==='/portfolio') return ['Portfolio',heading('Selected','work.','A look at projects published by our studio.')+panelList(projects,'portfolio')];
+  if(url==='/portfolio') return ['Portfolio',heading('Selected','work.',config.staticContact?'Explore our industry concepts. These are demonstration projects.':'A look at projects published by our studio.')+panelList(projects,'portfolio')];
   if(url==='/tools') return ['Tools',heading('Personal','tools.','Practical tools you can use directly in your browser.')+(data.resume?`<section class="tool-banner glass-card">
     ${mark('page','green')}<div><h2>Resume Studio</h2><p>Choose from 100 templates, enter your details and save a PDF. Your draft stays in this browser.</p></div>
     ${action('/tools/resume/templates.html','Open Resume Studio','','up')}</section>`:empty('No tools are currently published.'))];
@@ -138,6 +138,13 @@ function inner(data,url,topic) {
     <article class="glass-card">${tag('Business')}<h2>Annual quote</h2><p>Request a free demo and agree on a scope. Custom implementation starts after verified annual purchase. Work within scope has no separate development fee.</p>${more('/contact?topic=quote','Request a quote')}</article></div>`];
   if(url==='/faq') return ['FAQ',heading('Common','questions.','Learn about our tools, demos and business software.')+
     (!questions.length?empty('No questions are currently published.'):`<div class="faq">${questions.map(q=>`<details class="glass-card"><summary>${esc(q.question)}</summary><p>${esc(q.answer)}</p></details>`).join('')}</div>`)];
+  if(url==='/contact'&&config.staticContact) {
+    const {email,phone}=config.staticContact;
+    return ['Contact',heading('Let’s','talk.','Tell us about your project, request a demo or ask for a quotation.','Get in touch')+
+      `<div class="price-grid"><article class="glass-card">${tag('Email')}<h2>Write to us</h2>
+      ${more('mailto:'+email,email)}</article><article class="glass-card">${tag('Phone')}<h2>Call the team</h2>
+      ${more('tel:'+phone,phone)}</article></div>${more('/faq','Frequently asked questions')}`];
+  }
   if(url==='/contact') return ['Contact',contact(site,topic)];
   return ['Page unavailable',heading('Page','unavailable.','Check the address or browse our services.')+action('/services','Browse services')];
 }
@@ -152,7 +159,7 @@ function render(data,url,config,topic=''){
   const {site,nav,paths,visible}=data;
   const valid=paths.includes(url);
   const isHome=url==='/';
-  const [label,body]=isHome?['Creatarsh',home(data)]:inner(data,valid?url:'',topic);
+  const [label,body]=isHome?['Creatarsh',home(data)]:inner(data,valid?url:'',topic,config);
   const page=isHome?'homepage':valid?url.split('/')[1]:'missing';
   const title=isHome?site.seo?.title||'Creatarsh — Design & Development Studio':label+' · Creatarsh';
   const description=isHome?site.seo?.description||site.heroText:data.details.get(url)?.description||label+' at Creatarsh. Explore our digital products, tools and services.';
